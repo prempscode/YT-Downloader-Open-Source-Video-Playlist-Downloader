@@ -1,6 +1,9 @@
+import ctypes
 import json
+import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -128,7 +131,7 @@ class NormalizeUrlTests(unittest.TestCase):
             except Exception as error:
                 errors.append(error)
 
-        with patch("ytdownloader.app.subprocess.Popen", return_value=process):
+        with patch("ytdownloader.app._start_analysis_process", return_value=(process, None)):
             worker = threading.Thread(target=analyze)
             worker.start()
             self.assertTrue(process.started.wait(1))
@@ -142,6 +145,45 @@ class NormalizeUrlTests(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIsInstance(errors[0], UserError)
         self.assertIn("cancelled", str(errors[0]).lower())
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows process jobs are platform-specific")
+    def test_analysis_timeout_stops_descendants_holding_output_pipes(self):
+        with tempfile.NamedTemporaryFile(delete=False) as pid_file:
+            pid_path = pid_file.name
+        request_id = "c" * 32
+        child_script = "import time; time.sleep(60)"
+        parent_script = (
+            "import subprocess,sys,time; "
+            "child=subprocess.Popen([sys.executable,'-c',%r]); "
+            "open(%r,'w').write(str(child.pid)); "
+            "time.sleep(60)"
+        ) % (child_script, pid_path)
+
+        try:
+            started = time.monotonic()
+            with self.assertRaises(subprocess.TimeoutExpired):
+                app.run_analysis_tool(
+                    [sys.executable, "-c", parent_script], 1, request_id
+                )
+            self.assertLess(time.monotonic() - started, 5)
+
+            with open(pid_path, encoding="utf-8") as pid_file:
+                child_pid = int(pid_file.read())
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+            kernel32.OpenProcess.restype = ctypes.c_void_p
+            kernel32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+            kernel32.WaitForSingleObject.restype = ctypes.c_ulong
+            kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+            kernel32.CloseHandle.restype = ctypes.c_int
+            process_handle = kernel32.OpenProcess(0x00100000, False, child_pid)
+            if process_handle:
+                try:
+                    self.assertEqual(kernel32.WaitForSingleObject(process_handle, 0), 0)
+                finally:
+                    kernel32.CloseHandle(process_handle)
+        finally:
+            os.unlink(pid_path)
 
 
 if __name__ == "__main__":

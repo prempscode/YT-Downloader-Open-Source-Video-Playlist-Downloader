@@ -126,6 +126,7 @@ namespace YTDownloader
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 Width = 900,
+                Location = new Point(0, 12),
                 BackColor = Ink,
                 Margin = Padding.Empty,
                 Tag = "background"
@@ -425,7 +426,6 @@ namespace YTDownloader
             page.Width = Math.Min(1000, Math.Max(620, body.ClientSize.Width - 64));
             foreach (Control control in page.Controls) control.Width = page.Width;
             page.Left = Math.Max(12, (body.ClientSize.Width - page.Width) / 2);
-            page.Top = 12;
         }
 
         private static Label MakeLabel(string text, float size, bool bold, Color color)
@@ -901,7 +901,6 @@ namespace YTDownloader
                     ApplyTheme(this);
                 }
                 clearJobs.Enabled = jobs.Count > 0;
-                CenterPage();
             }
             catch (Exception ex)
             {

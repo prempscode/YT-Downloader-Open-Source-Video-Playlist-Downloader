@@ -4,7 +4,8 @@
 CLI:  python -m ytdownloader list URL
       python -m ytdownloader get URL [--mode combined|video|audio] [--height 1080] [--out DIR]
 """
-import os, sys, re, json, time, uuid, secrets, shutil, threading, subprocess
+import ctypes, os, sys, re, json, time, uuid, secrets, shutil, threading, subprocess
+from ctypes import wintypes
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
@@ -15,6 +16,7 @@ if sys.stdout is None: sys.stdout = open(os.devnull, "w")
 if sys.stderr is None: sys.stderr = open(os.devnull, "w")
 
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+CREATE_SUSPENDED = 0x00000004
 ENV = dict(os.environ, PATH=BIN_DIR + os.pathsep + os.environ.get("PATH", ""), PYTHONIOENCODING="utf-8")
 LOCK = threading.RLock()
 SETUP = {"state": "checking", "message": "Preparing the app...", "percent": 0, "error": ""}
@@ -77,10 +79,193 @@ def run_tool(args, timeout=60):
                           timeout=timeout, env=ENV, creationflags=NOWIN)
 
 
+class _WindowsProcessJob:
+    JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
+    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
+
+    def __init__(self):
+        self.kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        self.kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+        self.kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+        self.kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        self.kernel32.CloseHandle.restype = wintypes.BOOL
+        self.kernel32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        self.kernel32.TerminateJobObject.restype = wintypes.BOOL
+        self.handle = self.kernel32.CreateJobObjectW(None, None)
+        if not self.handle:
+            raise ctypes.WinError(ctypes.get_last_error())
+        self.closed = False
+
+        class BasicLimitInformation(ctypes.Structure):
+            _fields_ = [
+                ("PerProcessUserTimeLimit", ctypes.c_longlong),
+                ("PerJobUserTimeLimit", ctypes.c_longlong),
+                ("LimitFlags", wintypes.DWORD),
+                ("MinimumWorkingSetSize", ctypes.c_size_t),
+                ("MaximumWorkingSetSize", ctypes.c_size_t),
+                ("ActiveProcessLimit", wintypes.DWORD),
+                ("Affinity", ctypes.c_size_t),
+                ("PriorityClass", wintypes.DWORD),
+                ("SchedulingClass", wintypes.DWORD),
+            ]
+
+        class IoCounters(ctypes.Structure):
+            _fields_ = [
+                ("ReadOperationCount", ctypes.c_ulonglong),
+                ("WriteOperationCount", ctypes.c_ulonglong),
+                ("OtherOperationCount", ctypes.c_ulonglong),
+                ("ReadTransferCount", ctypes.c_ulonglong),
+                ("WriteTransferCount", ctypes.c_ulonglong),
+                ("OtherTransferCount", ctypes.c_ulonglong),
+            ]
+
+        class ExtendedLimitInformation(ctypes.Structure):
+            _fields_ = [
+                ("BasicLimitInformation", BasicLimitInformation),
+                ("IoInfo", IoCounters),
+                ("ProcessMemoryLimit", ctypes.c_size_t),
+                ("JobMemoryLimit", ctypes.c_size_t),
+                ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                ("PeakJobMemoryUsed", ctypes.c_size_t),
+            ]
+
+        self.kernel32.SetInformationJobObject.argtypes = [
+            wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD
+        ]
+        self.kernel32.SetInformationJobObject.restype = wintypes.BOOL
+        info = ExtendedLimitInformation()
+        info.BasicLimitInformation.LimitFlags = self.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if not self.kernel32.SetInformationJobObject(
+            self.handle, self.JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
+            ctypes.byref(info), ctypes.sizeof(info)
+        ):
+            error = ctypes.WinError(ctypes.get_last_error())
+            self.close()
+            raise error
+
+    def assign(self, process):
+        self.kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        self.kernel32.OpenProcess.restype = wintypes.HANDLE
+        self.kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+        self.kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
+        process_handle = self.kernel32.OpenProcess(0x0100 | 0x0001, False, process.pid)
+        if not process_handle:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            if not self.kernel32.AssignProcessToJobObject(self.handle, process_handle):
+                raise ctypes.WinError(ctypes.get_last_error())
+        finally:
+            self.kernel32.CloseHandle(process_handle)
+
+    def resume(self, process_id):
+        class ThreadEntry32(ctypes.Structure):
+            _fields_ = [
+                ("dwSize", wintypes.DWORD),
+                ("cntUsage", wintypes.DWORD),
+                ("th32ThreadID", wintypes.DWORD),
+                ("th32OwnerProcessID", wintypes.DWORD),
+                ("tpBasePri", wintypes.LONG),
+                ("tpDeltaPri", wintypes.LONG),
+                ("dwFlags", wintypes.DWORD),
+            ]
+
+        self.kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+        self.kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        self.kernel32.Thread32First.argtypes = [wintypes.HANDLE, ctypes.POINTER(ThreadEntry32)]
+        self.kernel32.Thread32First.restype = wintypes.BOOL
+        self.kernel32.Thread32Next.argtypes = [wintypes.HANDLE, ctypes.POINTER(ThreadEntry32)]
+        self.kernel32.Thread32Next.restype = wintypes.BOOL
+        self.kernel32.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        self.kernel32.OpenThread.restype = wintypes.HANDLE
+        self.kernel32.ResumeThread.argtypes = [wintypes.HANDLE]
+        self.kernel32.ResumeThread.restype = wintypes.DWORD
+        snapshot = self.kernel32.CreateToolhelp32Snapshot(0x00000004, 0)
+        if not snapshot or snapshot == ctypes.c_void_p(-1).value:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            entry = ThreadEntry32()
+            entry.dwSize = ctypes.sizeof(entry)
+            found = self.kernel32.Thread32First(snapshot, ctypes.byref(entry))
+            while found:
+                if entry.th32OwnerProcessID == process_id:
+                    thread = self.kernel32.OpenThread(0x0002, False, entry.th32ThreadID)
+                    if not thread:
+                        raise ctypes.WinError(ctypes.get_last_error())
+                    try:
+                        if self.kernel32.ResumeThread(thread) == 0xFFFFFFFF:
+                            raise ctypes.WinError(ctypes.get_last_error())
+                        return
+                    finally:
+                        self.kernel32.CloseHandle(thread)
+                found = self.kernel32.Thread32Next(snapshot, ctypes.byref(entry))
+            raise OSError("Could not resume the analysis process.")
+        finally:
+            self.kernel32.CloseHandle(snapshot)
+
+    def terminate(self):
+        if not self.closed and not self.kernel32.TerminateJobObject(self.handle, 1):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    def wait(self, timeout_ms):
+        self.kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        self.kernel32.WaitForSingleObject.restype = wintypes.DWORD
+        result = self.kernel32.WaitForSingleObject(self.handle, timeout_ms)
+        if result == 0:
+            return True
+        if result == 0x00000102:
+            return False
+        raise ctypes.WinError(ctypes.get_last_error())
+
+    def close(self):
+        if not self.closed:
+            try:
+                self.terminate()
+            except OSError as error:
+                log("analysis process tree cleanup failed: %s" % error)
+            self.closed = True
+            if not self.kernel32.CloseHandle(self.handle):
+                log("could not close analysis process job: %s" % ctypes.WinError(ctypes.get_last_error()))
+
+
+def _start_analysis_process(args):
+    # Do not let yt-dlp share the backend stdin pipe used to detect app shutdown.
+    if os.name != "nt":
+        return subprocess.Popen(
+            args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            encoding="utf-8", errors="replace", env=ENV, creationflags=NOWIN,
+        ), None
+
+    job = _WindowsProcessJob()
+    process = None
+    try:
+        # Assign the suspended process before it can create descendants.
+        process = subprocess.Popen(
+            args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            encoding="utf-8", errors="replace", env=ENV,
+            creationflags=NOWIN | CREATE_SUSPENDED,
+        )
+        job.assign(process)
+        job.resume(process.pid)
+        return process, job
+    except Exception:
+        try:
+            job.terminate()
+        except OSError as error:
+            log("analysis process startup cleanup failed: %s" % error)
+        job.close()
+        if process is not None:
+            try:
+                process.kill()
+            except OSError:
+                pass
+        raise
+
+
 _ver_cache = {}
 _VERSION_LOCK = threading.Lock()
 _ANALYSIS_LOCK = threading.Lock()
 _ANALYSIS_PROCESSES = {}
+_ANALYSIS_JOBS = {}
 _CANCELLED_ANALYSES = {}
 
 def tool_status():
@@ -313,12 +498,20 @@ def cancel_analysis(request_id):
             _CANCELLED_ANALYSES.pop(oldest, None)
         _CANCELLED_ANALYSES[request_id] = now
         process = _ANALYSIS_PROCESSES.get(request_id)
+        job = _ANALYSIS_JOBS.get(request_id)
     if process:
-        _kill_analysis_process(process)
+        _kill_analysis_process(process, job)
     return {"ok": True}
 
 
-def _kill_analysis_process(process):
+def _kill_analysis_process(process, job=None):
+    if job:
+        try:
+            job.terminate()
+            if not job.wait(5000):
+                log("analysis process tree did not exit within five seconds")
+        except OSError as error:
+            log("analysis process tree stop failed: %s" % error)
     try:
         if process.poll() is None:
             process.kill()
@@ -329,26 +522,37 @@ def _kill_analysis_process(process):
 def run_analysis_tool(args, timeout, request_id):
     if request_id is None:
         return run_tool(args, timeout)
-    process = subprocess.Popen(
-        args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-        encoding="utf-8", errors="replace", env=ENV, creationflags=NOWIN,
-    )
+    process, job = _start_analysis_process(args)
     with _ANALYSIS_LOCK:
         _ANALYSIS_PROCESSES[request_id] = process
+        if job:
+            _ANALYSIS_JOBS[request_id] = job
         cancelled = request_id in _CANCELLED_ANALYSES
     if cancelled:
-        _kill_analysis_process(process)
+        _kill_analysis_process(process, job)
     try:
         stdout, stderr = process.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
-        _kill_analysis_process(process)
-        process.communicate()
+        _kill_analysis_process(process, job)
+        try:
+            process.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            log("analysis process did not exit after its process tree was stopped")
+            if job:
+                job.close()
+            try:
+                process.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                log("analysis output pipes remained open after process cleanup")
         raise
     finally:
         with _ANALYSIS_LOCK:
             _ANALYSIS_PROCESSES.pop(request_id, None)
+            _ANALYSIS_JOBS.pop(request_id, None)
             cancelled = request_id in _CANCELLED_ANALYSES
             _CANCELLED_ANALYSES.pop(request_id, None)
+        if job:
+            job.close()
     if cancelled:
         raise UserError("Analysis cancelled.")
     return subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
@@ -568,7 +772,7 @@ def run_job(j):
         os.makedirs(tmp, exist_ok=True)
         args = build_args(j, tmp)
         log("start %s: %s" % (j["id"], " ".join(args)))
-        proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+        proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                                 errors="replace", bufsize=1, env=ENV, creationflags=NOWIN)
         j["_proc"] = proc
         j["status"] = "downloading"
