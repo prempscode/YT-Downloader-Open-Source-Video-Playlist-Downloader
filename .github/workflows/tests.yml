@@ -20,3 +20,7 @@ jobs:
         env:
           PYTHONPATH: src
         run: python -m unittest discover -s tests -v
+
+      - name: Compile native C# desktop UI
+        shell: pwsh
+        run: ./scripts/build_desktop.ps1

@@ -21,12 +21,6 @@ if ($LASTEXITCODE -ne 0) {
     throw "Could not install the build requirements."
 }
 
-Write-Host "Collecting native-window dependency licenses..."
-& py -3 (Join-Path $root "scripts\copy_runtime_licenses.py")
-if ($LASTEXITCODE -ne 0) {
-    throw "Could not collect the native-window dependency licenses."
-}
-
 $icon = Join-Path $root "assets\yt-downloader.ico"
 Write-Host "Creating the YT Downloader app icon..."
 & py -3 (Join-Path $root "scripts\create_icon.py")
@@ -34,50 +28,37 @@ if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $icon)) {
     throw "Could not create the YT Downloader app icon."
 }
 
-Write-Host "Building YouTubeDownloader.exe..."
+Write-Host "Building the Python download backend..."
 $entrypoint = Join-Path $root "scripts\entrypoint.py"
-$uiFile = Join-Path $root "src\ytdownloader\ui\index.html"
+$appDir = Join-Path $root "build\app-native"
 & py -3 -m PyInstaller `
     --noconfirm `
     --clean `
     --onefile `
-    --noconsole `
-    --name YouTubeDownloader `
-    --icon $icon `
-    --collect-all webview `
-    --collect-all clr_loader `
-    --collect-all pythonnet `
+    --console `
+    --name YouTubeDownloader.Backend `
     --paths src `
-    --add-data "$uiFile;ui" `
-    --distpath build\app `
-    --workpath build\pyinstaller `
-    --specpath build\spec `
+    --distpath build\app-native `
+    --workpath build\pyinstaller-backend `
+    --specpath build\spec-backend `
     $entrypoint
 if ($LASTEXITCODE -ne 0) {
-    throw "PyInstaller failed to build the executable."
+    throw "PyInstaller failed to build the download backend."
 }
 
-$exe = Join-Path $root "build\app\YouTubeDownloader.exe"
-if (-not (Test-Path -LiteralPath $exe)) {
-    throw "Build finished without creating the application executable."
+$backend = Join-Path $appDir "YouTubeDownloader.Backend.exe"
+if (-not (Test-Path -LiteralPath $backend)) {
+    throw "Build finished without creating the download backend."
 }
 
-$webViewBootstrapper = Join-Path $root "build\app\MicrosoftEdgeWebView2Setup.exe"
-Write-Host "Downloading the Microsoft WebView2 Runtime bootstrapper..."
-Invoke-WebRequest `
-    -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" `
-    -OutFile $webViewBootstrapper `
-    -UseBasicParsing
-$signature = Get-AuthenticodeSignature -LiteralPath $webViewBootstrapper
-if ($signature.Status -ne [System.Management.Automation.SignatureStatus]::Valid -or
-    $signature.SignerCertificate.Subject -notmatch "Microsoft") {
-    throw "The WebView2 Runtime bootstrapper did not have a valid Microsoft signature."
+& (Join-Path $root "scripts\build_desktop.ps1") -OutputDir $appDir
+if ($LASTEXITCODE -ne 0) {
+    throw "Could not compile the native C# Windows UI."
 }
 
 $distDir = Join-Path $root "dist"
 New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 $staleOutputs = @(
-    (Join-Path $distDir "YouTubeDownloader.exe"),
     (Join-Path $distDir "YouTubeDownloader-Setup.exe")
 )
 foreach ($output in $staleOutputs) {
@@ -86,7 +67,7 @@ foreach ($output in $staleOutputs) {
     }
 }
 
-Write-Host "Creating the single-file Windows installer..."
+Write-Host "Creating the Windows installer..."
 if ($env:APP_VERSION) {
     if ($env:APP_VERSION -notmatch "^v?(\d+\.\d+\.\d+)$") {
         throw "APP_VERSION must be a semantic version such as v1.0.0."

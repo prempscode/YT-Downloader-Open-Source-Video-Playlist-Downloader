@@ -10,8 +10,17 @@
   }
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const plantCount = Math.min(240, Math.max(100, Math.round(window.innerWidth * window.innerHeight / 6000)));
-  const frameInterval = 1000 / 60;
+  const hardwareConcurrency = navigator.hardwareConcurrency || 0;
+  const deviceMemory = navigator.deviceMemory || 0;
+  const saveData = Boolean(navigator.connection && navigator.connection.saveData);
+  const lowPower = reducedMotion || saveData
+    || (hardwareConcurrency > 0 && hardwareConcurrency <= 4)
+    || (deviceMemory > 0 && deviceMemory <= 4);
+  const plantCount = Math.min(lowPower ? 110 : 190, Math.max(
+    lowPower ? 55 : 80,
+    Math.round(window.innerWidth * window.innerHeight / (lowPower ? 12000 : 8000)),
+  ));
+  const frameInterval = 1000 / (lowPower ? 30 : 50);
   const state = {
     width: 0,
     height: 0,
@@ -48,7 +57,8 @@
       petals: 4 + Math.floor(random() * 3),
     });
   }
-  for (let index = 0; index < 90; index += 1) {
+  const starCount = lowPower ? 48 : 72;
+  for (let index = 0; index < starCount; index += 1) {
     state.stars.push({
       x: random(),
       y: random() * .52,
@@ -80,7 +90,8 @@
     const { width, height } = state;
     context.beginPath();
     context.moveTo(0, height);
-    for (let x = 0; x <= width + 10; x += 10) {
+    const segmentWidth = Math.max(10, Math.round(width / 120));
+    for (let x = 0; x <= width + segmentWidth; x += segmentWidth) {
       const position = x / width;
       const y = base
         + Math.sin(position * frequency + phase) * amplitude
@@ -253,9 +264,17 @@
     }
   }
 
+  let animationFrame = 0;
+  function scheduleRender() {
+    if (!animationFrame && !document.hidden) {
+      animationFrame = window.requestAnimationFrame(render);
+    }
+  }
+
   function render(now) {
-    if (now - state.previousTime < frameInterval) {
-      window.requestAnimationFrame(render);
+    animationFrame = 0;
+    if (!reducedMotion && now - state.previousTime < frameInterval) {
+      scheduleRender();
       return;
     }
     const elapsed = state.previousTime ? Math.min((now - state.previousTime) / 1000, .05) : 0;
@@ -279,7 +298,7 @@
       if (ui) ui.classList.add("on");
     }
 
-    window.requestAnimationFrame(render);
+    if (!reducedMotion) scheduleRender();
   }
 
   function startHoverTransition() {
@@ -297,11 +316,13 @@
     state.pointerActive = true;
     state.cursorX = event.clientX;
     state.cursorY = event.clientY;
+    if (reducedMotion) scheduleRender();
   });
   function clearPointer() {
     state.pointerActive = false;
     state.cursorX = -10000;
     state.cursorY = -10000;
+    if (reducedMotion) scheduleRender();
   }
   window.addEventListener("blur", clearPointer);
   document.addEventListener("pointerleave", clearPointer);
@@ -309,12 +330,24 @@
     state.cameraTarget += event.deltaY * .00006;
   }, { passive: true });
 
-  window.addEventListener("resize", resize);
+  window.addEventListener("resize", () => {
+    resize();
+    scheduleRender();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && animationFrame) {
+      window.cancelAnimationFrame(animationFrame);
+      animationFrame = 0;
+    } else {
+      state.previousTime = 0;
+      scheduleRender();
+    }
+  });
   resize();
   window.fernHollowValley = {
     startHoverTransition,
     stopHoverTransition,
     isTransitioning: () => state.hoverTarget > .5 || state.hover > .05,
   };
-  window.requestAnimationFrame(render);
+  scheduleRender();
 })();

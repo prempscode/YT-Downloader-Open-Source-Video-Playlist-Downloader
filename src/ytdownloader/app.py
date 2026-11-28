@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
-"""YT Downloader - local app (Python stdlib only) driving yt-dlp + FFmpeg.
+"""YT Downloader's local Python backend and command-line client.
 
-GUI:  python -m ytdownloader
 CLI:  python -m ytdownloader list URL
       python -m ytdownloader get URL [--mode combined|video|audio] [--height 1080] [--out DIR]
 """
-import os, sys, re, json, time, uuid, secrets, shutil, threading, subprocess, socket
+import os, sys, re, json, time, uuid, secrets, shutil, threading, subprocess
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
-from urllib.request import urlopen
 
-from .paths import BIN_DIR, DATA_DIR, LOG_FILE, SETTINGS_FILE, UI_FILE
+from .paths import BIN_DIR, DATA_DIR, LOG_FILE, SETTINGS_FILE
 from .tool_setup import install_tools
 
 if sys.stdout is None: sys.stdout = open(os.devnull, "w")
@@ -80,20 +78,26 @@ def run_tool(args, timeout=60):
 
 
 _ver_cache = {}
+_VERSION_LOCK = threading.Lock()
+_ANALYSIS_LOCK = threading.Lock()
+_ANALYSIS_PROCESSES = {}
+_CANCELLED_ANALYSES = {}
+
 def tool_status():
-    out = {}
-    for name, flag in (("yt-dlp", "--version"), ("ffmpeg", "-version"), ("deno", "--version")):
-        p = tool(name)
-        if not p:
-            out[name] = None
-            continue
-        try:
-            if name not in _ver_cache:
-                _ver_cache[name] = run_tool([p, flag], 15).stdout.strip().splitlines()[0]
-            out[name] = _ver_cache[name]
-        except Exception:
-            out[name] = "installed (version unknown)"
-    return out
+    with _VERSION_LOCK:
+        out = {}
+        for name, flag in (("yt-dlp", "--version"), ("ffmpeg", "-version"), ("deno", "--version")):
+            p = tool(name)
+            if not p:
+                out[name] = None
+                continue
+            try:
+                if name not in _ver_cache:
+                    _ver_cache[name] = run_tool([p, flag], 15).stdout.strip().splitlines()[0]
+                out[name] = _ver_cache[name]
+            except Exception:
+                out[name] = "installed (version unknown)"
+        return out
 
 
 # ---------------------------------------------------------------- settings
@@ -296,10 +300,64 @@ def build_formats(info):
         for r in lst: r.pop("_rank", None); r.pop("_tbr", None)
     return {"combined": combined, "video": video, "audio": audio}
 
-def analyze(url):
+def cancel_analysis(request_id):
+    if not isinstance(request_id, str) or not re.match(r"^[A-Fa-f0-9]{32}$", request_id):
+        raise UserError("That analysis request cannot be cancelled.")
+    now = time.monotonic()
+    with _ANALYSIS_LOCK:
+        for key, requested_at in list(_CANCELLED_ANALYSES.items()):
+            if now - requested_at > 300:
+                _CANCELLED_ANALYSES.pop(key, None)
+        if len(_CANCELLED_ANALYSES) >= 256:
+            oldest = min(_CANCELLED_ANALYSES, key=_CANCELLED_ANALYSES.get)
+            _CANCELLED_ANALYSES.pop(oldest, None)
+        _CANCELLED_ANALYSES[request_id] = now
+        process = _ANALYSIS_PROCESSES.get(request_id)
+    if process:
+        _kill_analysis_process(process)
+    return {"ok": True}
+
+
+def _kill_analysis_process(process):
+    try:
+        if process.poll() is None:
+            process.kill()
+    except OSError as error:
+        log("analysis process stop raced with process exit: %s" % error)
+
+
+def run_analysis_tool(args, timeout, request_id):
+    if request_id is None:
+        return run_tool(args, timeout)
+    process = subprocess.Popen(
+        args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        encoding="utf-8", errors="replace", env=ENV, creationflags=NOWIN,
+    )
+    with _ANALYSIS_LOCK:
+        _ANALYSIS_PROCESSES[request_id] = process
+        cancelled = request_id in _CANCELLED_ANALYSES
+    if cancelled:
+        _kill_analysis_process(process)
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _kill_analysis_process(process)
+        process.communicate()
+        raise
+    finally:
+        with _ANALYSIS_LOCK:
+            _ANALYSIS_PROCESSES.pop(request_id, None)
+            cancelled = request_id in _CANCELLED_ANALYSES
+            _CANCELLED_ANALYSES.pop(request_id, None)
+    if cancelled:
+        raise UserError("Analysis cancelled.")
+    return subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
+
+
+def analyze(url, request_id=None):
     playlist = normalize_playlist(url)
     if playlist:
-        return analyze_playlist(*playlist)
+        return analyze_playlist(*playlist, request_id=request_id)
     vid, canon = normalize(url)
     hit = CACHE.get(vid)
     if hit and time.time() - hit[0] < CACHE_TTL:
@@ -307,7 +365,10 @@ def analyze(url):
     yt = tool("yt-dlp")
     if not yt: raise UserError("Required tools are still being set up. Wait a moment and retry.")
     try:
-        r = run_tool([yt, "-J", "--no-playlist", "--no-warnings", "--encoding", "utf-8", canon], 90)
+        r = run_analysis_tool([
+            yt, "-J", "--no-playlist", "--no-warnings", "--encoding", "utf-8",
+            "--socket-timeout", "8", "--retries", "0", "--extractor-retries", "0", canon,
+        ], 20, request_id)
     except subprocess.TimeoutExpired:
         raise UserError("Timed out while reading the video. Check your connection and try again.")
     if r.returncode != 0:
@@ -323,11 +384,14 @@ def analyze(url):
         CACHE[vid] = (time.time(), data)
     return data
 
-def analyze_playlist(playlist_id, canon):
+def analyze_playlist(playlist_id, canon, request_id=None):
     yt = tool("yt-dlp")
     if not yt: raise UserError("Required tools are still being set up. Wait a moment and retry.")
     try:
-        r = run_tool([yt, "-J", "--flat-playlist", "--no-warnings", "--encoding", "utf-8", canon], 180)
+        r = run_analysis_tool([
+            yt, "-J", "--flat-playlist", "--no-warnings", "--encoding", "utf-8",
+            "--socket-timeout", "8", "--retries", "0", "--extractor-retries", "0", canon,
+        ], 60, request_id)
     except subprocess.TimeoutExpired:
         raise UserError("Timed out while reading the playlist. Check your connection and try again.")
     if r.returncode != 0:
@@ -349,7 +413,7 @@ def analyze_playlist(playlist_id, canon):
     if not entries:
         raise UserError("This playlist contains no available videos.")
 
-    video = analyze("https://www.youtube.com/watch?v=" + entries[0]["id"])
+    video = analyze("https://www.youtube.com/watch?v=" + entries[0]["id"], request_id=request_id)
     key = uuid.uuid4().hex
     with LOCK:
         if len(PLAYLISTS) >= 20: PLAYLISTS.pop(next(iter(PLAYLISTS)))
@@ -608,6 +672,7 @@ def open_path(path, reveal):
 # ---------------------------------------------------------------- HTTP
 TOKEN = secrets.token_urlsafe(24)
 PORT = [0]
+SHUTDOWN_REQUESTED = threading.Event()
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "ytdl"
@@ -625,12 +690,6 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._host_ok(): return self._json({"error": "bad host"}, 403)
         path = urlparse(self.path).path
-        if path == "/":
-            with open(UI_FILE, encoding="utf-8") as f:
-                b = f.read().replace("__TOKEN__", TOKEN).encode()
-            self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(b))); self.send_header("Cache-Control", "no-store"); self.end_headers()
-            self.wfile.write(b); return
         self.route("GET", path, {})
 
     def do_POST(self):
@@ -644,6 +703,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("X-Token") != TOKEN: return self._json({"error": "Unauthorized"}, 403)
         try:
             if path == "/api/ping": return self._json({"ok": True})
+            if path == "/api/quit" and method == "POST":
+                SHUTDOWN_REQUESTED.set()
+                return self._json({"ok": True}, 202)
             if path == "/api/setup":
                 return self._json(setup_status())
             if path == "/api/setup/retry" and method == "POST":
@@ -654,7 +716,15 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/settings":
                 return self._json(save_settings(b) if method == "POST" else SETTINGS)
             if path == "/api/settings/reset": return self._json(save_settings(reset=True))
-            if path == "/api/analyze": return self._json(analyze(b.get("url")))
+            if path == "/api/analyze":
+                request_id = b.get("request_id")
+                if request_id is not None and (
+                    not isinstance(request_id, str) or not re.match(r"^[A-Fa-f0-9]{32}$", request_id)
+                ):
+                    raise UserError("Invalid analysis request ID.")
+                return self._json(analyze(b.get("url"), request_id))
+            if path == "/api/analyze/cancel" and method == "POST":
+                return self._json(cancel_analysis(b.get("request_id")))
             if path == "/api/download": return self._json({"id": create_job(b)})
             if path == "/api/playlist-download": return self._json({"count": len(create_playlist_jobs(b))})
             if path == "/api/job": job_action(b.get("action"), b.get("id")); return self._json({"ok": True})
@@ -680,45 +750,6 @@ class Handler(BaseHTTPRequestHandler):
             log("api error %s: %r" % (path, e)); self._json({"error": "Unexpected error: %s" % e}, 500)
 
 
-def free_port():
-    s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
-
-
-def wait_for_app_server(url, timeout=10.0):
-    deadline = time.monotonic() + timeout
-    last_error = None
-    while True:
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise RuntimeError("The local app server did not become ready: %s" % last_error)
-        try:
-            with urlopen(url, timeout=min(1.0, remaining)) as response:
-                page = response.read().decode("utf-8")
-            if response.status != 200 or 'id="setupGate"' not in page:
-                raise RuntimeError("The local app server returned an invalid interface page.")
-            return
-        except OSError as error:
-            last_error = error
-            time.sleep(min(.05, max(0, deadline - time.monotonic())))
-
-
-def open_native_window(url):
-    import webview
-
-    window = webview.create_window(
-        "YT Downloader",
-        url=url,
-        width=1080,
-        height=820,
-        min_size=(760, 620),
-        background_color="#000000",
-        text_select=True,
-        zoomable=True,
-    )
-    window.events.loaded += lambda: log("desktop window content loaded")
-    webview.start(gui="edgechromium")
-
-
 def has_background_work():
     setup_active = SETUP_THREAD is not None and SETUP_THREAD.is_alive()
     with LOCK:
@@ -726,48 +757,45 @@ def has_background_work():
             job["status"] in ("queued", "starting", "downloading", "merging")
             for job in JOBS.values()
         )
-    return setup_active or downloads_active
+    with _ANALYSIS_LOCK:
+        analysis_active = bool(_ANALYSIS_PROCESSES)
+    return setup_active or downloads_active or analysis_active
 
 
-def show_launch_error(error):
-    log("desktop window failed to launch: %r" % error)
-    message = (
-        "YT Downloader could not open its desktop window.\n\n"
-        "Check that Microsoft Edge WebView2 Runtime is installed, then try again.\n\n"
-        "Details: %s\n\nLog file: %s" % (error, LOG_FILE)
-    )
-    if os.name == "nt":
-        import ctypes
+def stop_backend_when_idle(server):
+    SHUTDOWN_REQUESTED.wait()
+    while has_background_work():
+        time.sleep(.5)
+    server.shutdown()
 
-        ctypes.windll.user32.MessageBoxW(None, message, "YT Downloader", 0x10)
-    else:
-        print(message, file=sys.stderr)
-
-def gui():
+def stop_backend_when_parent_closes():
     try:
-        import webview
-    except ImportError as error:
-        show_launch_error(error)
-        return 1
+        sys.stdin.readline()
+    except Exception as error:
+        log("backend parent monitor failed: %r" % error)
+    SHUTDOWN_REQUESTED.set()
 
-    PORT[0] = free_port()
+
+def serve_backend(port, token):
+    global TOKEN
+    if not isinstance(port, int) or not 1 <= port <= 65535:
+        raise ValueError("The desktop app supplied an invalid local port.")
+    if not isinstance(token, str) or len(token) < 32 or not re.match(r"^[A-Za-z0-9_-]+$", token):
+        raise ValueError("The desktop app supplied an invalid local session token.")
+    PORT[0] = port
+    TOKEN = token
+    SHUTDOWN_REQUESTED.clear()
     srv = ThreadingHTTPServer(("127.0.0.1", PORT[0]), Handler)
     threading.Thread(target=scheduler, daemon=True).start()
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
     start_setup()
+    threading.Thread(target=stop_backend_when_idle, args=(srv,), daemon=True).start()
+    threading.Thread(target=stop_backend_when_parent_closes, daemon=True).start()
+    log("native desktop backend started on 127.0.0.1:%d" % PORT[0])
     try:
-        url = "http://127.0.0.1:%d/" % PORT[0]
-        wait_for_app_server(url)
-        log("local app interface is ready")
-        open_native_window(url)
-        while has_background_work():
-            time.sleep(.5)
-    except Exception as error:
-        show_launch_error(error)
-        return 1
+        srv.serve_forever()
     finally:
-        srv.shutdown()
         srv.server_close()
+        log("native desktop backend stopped")
     return 0
 
 
@@ -810,6 +838,20 @@ def cli(argv):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--server":
+        args = sys.argv[2:]
+        try:
+            port = int(args[args.index("--port") + 1])
+            token = args[args.index("--token") + 1]
+        except (ValueError, IndexError):
+            print("Usage: YouTubeDownloader.Backend.exe --server --port PORT --token TOKEN", file=sys.stderr)
+            return 2
+        try:
+            return serve_backend(port, token)
+        except Exception as e:
+            log("backend failed to start: %r" % e)
+            print("Backend failed to start:", e, file=sys.stderr)
+            return 1
     if len(sys.argv) > 1 and sys.argv[1] in ("list", "get"):
         try:
             install_tools(BIN_DIR, lambda state, message, percent: print("%s: %s (%s%%)" % (state, message, percent)))
@@ -817,7 +859,8 @@ def main():
             print("Tool setup failed:", e)
             return 1
         return cli(sys.argv[1:])
-    return gui()
+    print("Launch YT Downloader.exe for the native Windows interface, or use 'list'/'get' for CLI mode.", file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":

@@ -4,7 +4,6 @@ import sys
 
 APP_NAME = "YTDownloader"
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
-RESOURCE_DIR = getattr(sys, "_MEIPASS", PACKAGE_DIR)
 DATA_DIR = os.path.join(
     os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"),
     APP_NAME,
@@ -25,7 +24,6 @@ def select_bin_dir(app_dir, data_dir, frozen):
 
 
 BIN_DIR = select_bin_dir(APP_DIR, DATA_DIR, getattr(sys, "frozen", False))
-UI_FILE = os.path.join(RESOURCE_DIR, "ui", "index.html")
 LOG_FILE = os.path.join(DATA_DIR, "app.log")
 SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
 

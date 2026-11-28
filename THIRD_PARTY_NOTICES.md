@@ -14,8 +14,8 @@ The installer uses the LGPL Windows build from [BtbN/FFmpeg-Builds](https://gith
 
 Downloaded from the [Deno releases](https://github.com/denoland/deno/releases). Licensed under MIT; the license text is included in `licenses/Deno/LICENSE.txt`.
 
-## Desktop window
+## Native Windows interface
 
-The app uses [pywebview](https://pywebview.flowrl.com/) and Python.NET to display the interface in a native Windows window. Their license texts and those of their runtime Python dependencies are included in `licenses/Python/`. The installer includes Microsoft's WebView2 bootstrapper and installs the Microsoft Edge WebView2 Runtime when needed; the runtime is downloaded from Microsoft and remains subject to Microsoft's license terms.
+The desktop interface is a native C# Windows Forms application. The local download backend uses Python's standard library; it does not embed a browser or require WebView2 or Electron.
 
 The installer bundles these upstream programs for convenience. Review each included license and the upstream project notices for the exact tool versions in a release.

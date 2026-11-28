@@ -6,44 +6,43 @@ A free, open-source Windows app for saving YouTube videos and playlists in a cle
 
 1. Open this repository's **Releases** page and download the single `YouTubeDownloader-Setup.exe` installer.
 2. Run the installer. It installs the app and adds a Start Menu shortcut; a desktop shortcut is optional.
-3. Launch **YT Downloader** from the Start Menu. It opens in its own Windows desktop window, not a separate browser. The installer installs the Microsoft Edge WebView2 Runtime if needed. On first launch, the app downloads yt-dlp, FFmpeg, and Deno and shows setup progress.
+3. Launch **YT Downloader** from the Start Menu. The interface is a native C# Windows app and does not use a browser, WebView2, or Electron. On first launch, it downloads yt-dlp, FFmpeg, and Deno and shows setup progress.
 4. When setup finishes, paste a video or playlist link, choose a format and save location, then select **Download**.
 
-The installer is smaller because it does not bundle the download tools. They are downloaded from their upstream releases into `%LOCALAPPDATA%\YTDownloader\bin`; the app can retry setup if a download fails. Internet is required during installation for WebView2 if missing, and during first launch to set up the download tools. Internet is also needed to access YouTube and update yt-dlp. The app is installed under `%LOCALAPPDATA%\Programs\YTDownloader`; settings and logs are stored in `%LOCALAPPDATA%\YTDownloader`. Downloads go to your `Downloads\YouTube` folder by default.
+The installer is smaller because it does not bundle the download tools. They are downloaded from their upstream releases into `%LOCALAPPDATA%\YTDownloader\bin`; the app can retry setup if a download fails. Internet is required during first launch to set up the download tools, and to access YouTube and update yt-dlp. The app is installed under `%LOCALAPPDATA%\Programs\YTDownloader`; settings and logs are stored in `%LOCALAPPDATA%\YTDownloader`. Downloads go to your `Downloads\YouTube` folder by default.
 
 ## Features
 
 - Video, audio-only, and combined formats
 - Playlist downloads with optional filename numbering
+- Link analysis shows progress, can be cancelled, and stops after 20 seconds for videos or 60 seconds for playlists
 - Quality and output format choices, including MP3 audio conversion
 - Download queue, progress, retry, cancel, and file actions
 - Configurable save folder, filename template, temporary folder, and concurrency
-- Black, deep blue, bright blue, and cream styling with inline icons and an optional light theme
+- Dark, light, and Windows system themes with rounded controls
 - Local logs and tool version details
 
 ## Build the Windows installer
 
-Requirements: Windows, Python 3.12 or newer, Inno Setup 6, and an internet connection for build dependencies and the Microsoft WebView2 bootstrapper. Install Inno Setup with:
+Requirements: Windows, Python 3.12 or newer, the Windows .NET Framework C# compiler, Inno Setup 6, and an internet connection for build dependencies. Install Inno Setup with:
 
 ```powershell
 winget install --id JRSoftware.InnoSetup
 ```
 
-Then run the build script in PowerShell. It creates the branded app icon, packages the native desktop window and setup runtime, and produces one installer. The app downloads its media tools on first launch:
+Then run the build script in PowerShell. It compiles the native C# desktop interface, packages the Python download backend, and produces one installer. The app downloads its media tools on first launch:
 
 ```powershell
 .\scripts\build_windows.ps1
 ```
 
-The single distributable is `dist\YouTubeDownloader-Setup.exe`. To run from source, install the desktop runtime first:
+The single distributable is `dist\YouTubeDownloader-Setup.exe`. To compile just the native interface, run:
 
 ```powershell
-py -3 -m pip install -r requirements.txt
-$env:PYTHONPATH = "src"
-py -3 -m ytdownloader
+.\scripts\build_desktop.ps1
 ```
 
-Running from source also requires the Microsoft Edge WebView2 Runtime.
+The full installer build packages the Python backend alongside the C# interface. Neither requires WebView2 or Electron at runtime.
 
 Run the focused tests with:
 
@@ -58,7 +57,7 @@ Push a version tag such as `v1.0.0`. GitHub Actions runs the tests, builds the i
 
 ## Publish the website with GitHub Pages
 
-The repository root contains the YT Downloader product website in `index.html`, `styles.css`, `site.js`, and `valley.js`. The Download buttons link to the latest GitHub Release. To publish the site:
+The repository root contains the YT Downloader product website in `index.html`, `styles.css`, and `valley.js`. The Download buttons link to the latest GitHub Release. The animated background reduces its workload on lower-power devices and pauses while the page is hidden. To publish the site:
 
 1. Push the project to a GitHub repository.
 2. Open **Settings → Pages** for that repository.

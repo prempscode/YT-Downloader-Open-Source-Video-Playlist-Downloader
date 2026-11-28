@@ -29,15 +29,17 @@ SetupIconFile=..\assets\yt-downloader.ico
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Files]
-Source: "..\build\app\YouTubeDownloader.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\build\app\MicrosoftEdgeWebView2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+Source: "..\build\app-native\YouTubeDownloader.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build\app-native\YouTubeDownloader.Backend.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build\app-native\yt-downloader.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\licenses\yt-dlp\*"; DestDir: "{app}\licenses\yt-dlp"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\licenses\FFmpeg\*"; DestDir: "{app}\licenses\FFmpeg"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\licenses\Deno\*"; DestDir: "{app}\licenses\Deno"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\YT Downloader"; Filename: "{app}\YouTubeDownloader.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\YT Downloader"; Filename: "{app}\YouTubeDownloader.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{tmp}\MicrosoftEdgeWebView2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing the Windows app runtime..."; Flags: runhidden waituntilterminated
 Filename: "{app}\YouTubeDownloader.exe"; Description: "Launch YT Downloader"; Flags: nowait postinstall skipifsilent
