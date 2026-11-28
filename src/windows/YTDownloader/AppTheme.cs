@@ -4,21 +4,31 @@ namespace YTDownloader
 {
     internal static class AppTheme
     {
-        internal static readonly Color Background = Color.FromArgb(9, 15, 23);
-        internal static readonly Color Surface = Color.FromArgb(18, 28, 38);
-        internal static readonly Color SurfaceElevated = Color.FromArgb(24, 38, 52);
+        internal static readonly int Spacing4 = 4;
+        internal static readonly int Spacing8 = 8;
+        internal static readonly int Spacing12 = 12;
+        internal static readonly int Spacing16 = 16;
+        internal static readonly int Spacing24 = 24;
+        internal static readonly int CardRadius = 8;
+        internal static readonly int ControlRadius = 6;
+
+        internal static readonly Color Background = Color.FromArgb(11, 17, 26);
+        internal static readonly Color Surface = Color.FromArgb(18, 26, 38);
+        internal static readonly Color SurfaceElevated = Color.FromArgb(26, 36, 51);
+        internal static readonly Color SurfaceHover = SurfaceElevated;
         internal static readonly Color Field = Color.FromArgb(21, 32, 43);
-        internal static readonly Color Primary = Color.FromArgb(80, 166, 240);
-        internal static readonly Color PrimaryHover = Color.FromArgb(112, 184, 245);
-        internal static readonly Color PrimaryPressed = Color.FromArgb(56, 135, 205);
-        internal static readonly Color Border = Color.FromArgb(47, 67, 84);
-        internal static readonly Color BorderStrong = Color.FromArgb(80, 166, 240);
-        internal static readonly Color Text = Color.FromArgb(244, 247, 250);
-        internal static readonly Color Muted = Color.FromArgb(166, 180, 192);
+        internal static readonly Color Primary = Color.FromArgb(77, 163, 255);
+        internal static readonly Color PrimaryHover = Color.FromArgb(105, 178, 255);
+        internal static readonly Color PrimaryPressed = Color.FromArgb(56, 132, 216);
+        internal static readonly Color Border = Color.FromArgb(36, 50, 71);
+        internal static readonly Color BorderStrong = Primary;
+        internal static readonly Color Text = Color.FromArgb(230, 237, 247);
+        internal static readonly Color Muted = Color.FromArgb(143, 161, 184);
         internal static readonly Color DisabledText = Color.FromArgb(112, 126, 138);
-        internal static readonly Color Success = Color.FromArgb(89, 194, 142);
+        internal static readonly Color Success = Color.FromArgb(61, 214, 140);
         internal static readonly Color Warning = Color.FromArgb(234, 184, 92);
-        internal static readonly Color Error = Color.FromArgb(246, 130, 130);
+        internal static readonly Color Danger = Color.FromArgb(255, 92, 92);
+        internal static readonly Color Error = Danger;
 
         internal static readonly Color LightBackground = Color.FromArgb(246, 248, 250);
         internal static readonly Color LightSurface = Color.White;
