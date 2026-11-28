@@ -32,6 +32,7 @@ if (Test-Path -LiteralPath $icon) {
     $arguments += "/win32icon:$icon"
 }
 $arguments += $source
+$arguments += (Join-Path $root "src\windows\YTDownloader\AppTheme.cs")
 
 Write-Host "Compiling the native C# Windows UI..."
 & $compiler @arguments

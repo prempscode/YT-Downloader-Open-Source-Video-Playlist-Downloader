@@ -36,13 +36,13 @@ namespace YTDownloader
 
     internal sealed class MainForm : Form
     {
-        private static readonly Color Ink = Color.FromArgb(0, 0, 0);
-        private static readonly Color PanelColor = Color.FromArgb(6, 18, 30);
-        private static readonly Color Soft = Color.FromArgb(7, 23, 38);
-        private static readonly Color Blue = Color.FromArgb(11, 96, 176);
-        private static readonly Color Accent = Color.FromArgb(64, 162, 216);
-        private static readonly Color Cream = Color.FromArgb(240, 237, 207);
-        private static readonly Color Muted = Color.FromArgb(184, 197, 204);
+        private static readonly Color Ink = AppTheme.Background;
+        private static readonly Color PanelColor = AppTheme.Surface;
+        private static readonly Color Soft = AppTheme.Field;
+        private static readonly Color Blue = AppTheme.Primary;
+        private static readonly Color Accent = AppTheme.PrimaryHover;
+        private static readonly Color Cream = AppTheme.Text;
+        private static readonly Color Muted = AppTheme.Muted;
         private readonly JavaScriptSerializer json = new JavaScriptSerializer();
         private readonly Process backend;
         private readonly string apiRoot;
@@ -97,6 +97,7 @@ namespace YTDownloader
             MinimumSize = new Size(800, 680);
             ClientSize = new Size(1080, 860);
             Font = new Font("Segoe UI", 9.5f);
+            Padding = new Padding(0);
             BackColor = Ink;
             ForeColor = Cream;
 
@@ -105,7 +106,7 @@ namespace YTDownloader
             apiRoot = "http://127.0.0.1:" + port;
             backend = StartBackend(port, token);
 
-            var header = new Panel { Dock = DockStyle.Top, Height = 70, Padding = new Padding(28, 14, 28, 12), BackColor = Ink };
+            var header = new Panel { Dock = DockStyle.Top, Height = 64, Padding = new Padding(24, 8, 24, 8), BackColor = Ink };
             header.Tag = "background";
             var logo = MakeLabel("↓  YT Downloader", 18, true, Cream);
             logo.Dock = DockStyle.Left;
@@ -117,7 +118,7 @@ namespace YTDownloader
             header.Controls.Add(settingsButton);
             Controls.Add(header);
 
-            body = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Ink, Padding = new Padding(24, 16, 24, 28) };
+            body = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Ink, Padding = new Padding(24, 16, 24, 32) };
             body.Tag = "background";
             page = new FlowLayoutPanel
             {
@@ -222,7 +223,7 @@ namespace YTDownloader
             };
             AddPage(urlCard, 168);
 
-            errorLabel = MakeLabel("", 10, true, Color.FromArgb(255, 154, 154));
+            errorLabel = MakeLabel("", 10, true, AppTheme.Error);
             errorLabel.Tag = "error";
             errorLabel.Visible = false;
             AddPage(errorLabel, 34);
@@ -443,13 +444,13 @@ namespace YTDownloader
 
         private static Panel MakeCard(int height)
         {
-            var card = new RoundedCard(14)
+            var card = new RoundedCard(12)
             {
                 Height = height,
                 BackColor = PanelColor,
-                Padding = new Padding(22),
+                Padding = new Padding(16),
                 BorderStyle = BorderStyle.None,
-                BorderColor = Color.FromArgb(40, 116, 153),
+                BorderColor = AppTheme.Border,
                 Tag = "card"
             };
             return card;
@@ -468,10 +469,21 @@ namespace YTDownloader
                 UseVisualStyleBackColor = false,
                 Tag = primary ? "primary" : "secondary"
             };
-            button.FlatAppearance.BorderColor = primary ? Accent : Blue;
+            button.FlatAppearance.BorderColor = primary ? AppTheme.BorderStrong : AppTheme.Border;
             button.FlatAppearance.BorderSize = 1;
-            button.FlatAppearance.MouseOverBackColor = primary ? Accent : Color.FromArgb(17, 40, 58);
-            ApplyRoundedCorners(button, 9);
+            button.FlatAppearance.MouseOverBackColor = primary ? AppTheme.PrimaryHover : AppTheme.SurfaceElevated;
+            button.FlatAppearance.MouseDownBackColor = primary ? AppTheme.PrimaryPressed : AppTheme.SurfaceElevated;
+            button.EnabledChanged += delegate
+            {
+                button.ForeColor = button.Enabled ? Cream : AppTheme.DisabledText;
+                button.Cursor = button.Enabled ? Cursors.Hand : Cursors.Default;
+                button.FlatAppearance.BorderColor = button.Enabled
+                    ? (primary ? AppTheme.BorderStrong : AppTheme.Border)
+                    : AppTheme.Border;
+            };
+            button.MouseEnter += delegate { if (button.Enabled) button.FlatAppearance.BorderColor = AppTheme.PrimaryHover; };
+            button.MouseLeave += delegate { if (button.Enabled) button.FlatAppearance.BorderColor = primary ? AppTheme.BorderStrong : AppTheme.Border; };
+            ApplyRoundedCorners(button, 8);
             return button;
         }
 
@@ -484,6 +496,14 @@ namespace YTDownloader
                 BorderStyle = BorderStyle.FixedSingle,
                 Font = new Font("Segoe UI", 10),
                 Tag = "field"
+            };
+            box.GotFocus += delegate
+            {
+                box.BackColor = AppTheme.SurfaceElevated;
+            };
+            box.LostFocus += delegate
+            {
+                box.BackColor = Soft;
             };
             ApplyRoundedCorners(box, 8);
             return box;
@@ -946,7 +966,7 @@ namespace YTDownloader
             else if (status == "error")
             {
                 detail.Text = "Download failed. " + GetString(job, "error");
-                detail.ForeColor = Color.FromArgb(255, 154, 154);
+                detail.ForeColor = AppTheme.Error;
                 detail.AutoEllipsis = true;
                 var details = MakeButton("View details", false);
                 details.Size = new Size(110, 30);
@@ -1100,11 +1120,11 @@ namespace YTDownloader
                 }
                 catch { light = false; }
             }
-            var background = light ? Color.FromArgb(240, 237, 207) : Ink;
-            var surface = light ? Color.White : PanelColor;
-            var field = light ? Color.White : Soft;
-            var foreground = light ? Color.Black : Cream;
-            var muted = light ? Color.FromArgb(66, 82, 92) : Muted;
+            var background = light ? AppTheme.LightBackground : AppTheme.Background;
+            var surface = light ? AppTheme.LightSurface : AppTheme.Surface;
+            var field = light ? AppTheme.LightField : AppTheme.Field;
+            var foreground = light ? AppTheme.LightText : AppTheme.Text;
+            var muted = light ? AppTheme.LightMuted : AppTheme.Muted;
             root.BackColor = background;
             root.ForeColor = foreground;
             ApplyThemeToControls(root, background, surface, field, foreground, muted, light);
@@ -1134,20 +1154,20 @@ namespace YTDownloader
                 else if (role == "field") { control.BackColor = field; control.ForeColor = foreground; }
                 else if (role == "checkbox") { control.BackColor = surface; control.ForeColor = foreground; }
                 else if (role == "primary") { control.BackColor = Blue; control.ForeColor = Cream; }
-                else if (role == "secondary") { control.BackColor = light ? Color.White : Soft; control.ForeColor = foreground; }
+                else if (role == "secondary") { control.BackColor = light ? AppTheme.LightSurface : AppTheme.SurfaceElevated; control.ForeColor = foreground; }
                 else if (role == "muted") { control.BackColor = Color.Transparent; control.ForeColor = muted; }
                 else if (role == "accent") { control.BackColor = Color.Transparent; control.ForeColor = light ? Blue : Accent; }
-                else if (role == "error") { control.BackColor = Color.Transparent; control.ForeColor = Color.FromArgb(159, 24, 49); }
+                else if (role == "error") { control.BackColor = Color.Transparent; control.ForeColor = light ? AppTheme.LightError : AppTheme.Error; }
                 else if (role == "text") { control.BackColor = Color.Transparent; control.ForeColor = foreground; }
                 else { control.BackColor = background; control.ForeColor = foreground; }
                 var card = control as RoundedCard;
                 if (card != null)
-                    card.BorderColor = light ? Color.FromArgb(155, 179, 190) : Color.FromArgb(40, 116, 153);
+                    card.BorderColor = light ? AppTheme.LightBorder : AppTheme.Border;
                 var button = control as Button;
                 if (button != null)
                     button.FlatAppearance.BorderColor = role == "primary"
-                        ? (light ? Blue : Accent)
-                        : (light ? Color.FromArgb(155, 179, 190) : Color.FromArgb(40, 116, 153));
+                        ? (light ? AppTheme.Primary : AppTheme.PrimaryHover)
+                        : (light ? AppTheme.LightBorder : AppTheme.Border);
                 if (control.HasChildren)
                     ApplyThemeToControls(control, background, surface, field, foreground, muted, light);
             }
@@ -1447,7 +1467,7 @@ namespace YTDownloader
         public RoundedCard(int radius)
         {
             cornerRadius = radius;
-            borderColor = Color.FromArgb(40, 116, 153);
+            borderColor = AppTheme.Border;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                 ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         }
