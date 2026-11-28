@@ -22,7 +22,7 @@ namespace YTDownloader
         internal int Radius
         {
             get { return radius; }
-            set { radius = value; Invalidate(); }
+            set { radius = value; UpdateRegion(); Invalidate(); }
         }
 
         internal Color BorderColor
@@ -36,6 +36,40 @@ namespace YTDownloader
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                 ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            UpdateRegion();
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            UpdateRegion();
+        }
+
+        private void UpdateRegion()
+        {
+            ApplyRoundedRegion(this, radius, false);
+        }
+
+        internal static void ApplyRoundedRegion(Control control, int cornerRadius, bool circular)
+        {
+            if (control.Width < 2 || control.Height < 2) return;
+            using (var path = new GraphicsPath())
+            {
+                if (circular) path.AddEllipse(new Rectangle(0, 0, control.Width, control.Height));
+                else
+                {
+                    using (var rounded = CreatePath(new Rectangle(0, 0, control.Width, control.Height), cornerRadius))
+                        path.AddPath(rounded, false);
+                }
+                var previous = control.Region;
+                control.Region = new Region(path);
+                if (previous != null) previous.Dispose();
+            }
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
@@ -78,9 +112,19 @@ namespace YTDownloader
         private bool hovered;
         private bool pressed;
         private bool selected;
+        private ButtonKind kind;
+        private bool iconOnly;
 
-        internal ButtonKind Kind { get; set; }
-        internal bool IconOnly { get; set; }
+        internal ButtonKind Kind
+        {
+            get { return kind; }
+            set { kind = value; Invalidate(); }
+        }
+        internal bool IconOnly
+        {
+            get { return iconOnly; }
+            set { iconOnly = value; UpdateRegion(); Invalidate(); }
+        }
         internal bool Selected
         {
             get { return selected; }
@@ -90,6 +134,7 @@ namespace YTDownloader
         internal ModernButton()
         {
             Kind = ButtonKind.Secondary;
+            Size = new Size(Theme.ButtonMinWidth, Theme.ControlHeight);
             Font = Theme.CreateFont(Theme.BodyFont, FontStyle.Bold);
             Cursor = Cursors.Hand;
             FlatStyle = FlatStyle.Flat;
@@ -103,6 +148,23 @@ namespace YTDownloader
             EnabledChanged += delegate { Cursor = Enabled ? Cursors.Hand : Cursors.Default; Invalidate(); };
             GotFocus += delegate { Invalidate(); };
             LostFocus += delegate { Invalidate(); };
+        }
+
+        protected override Size DefaultSize
+        {
+            get { return new Size(Theme.ButtonMinWidth, Theme.ControlHeight); }
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            UpdateRegion();
+            Invalidate();
+        }
+
+        private void UpdateRegion()
+        {
+            RoundedPanel.ApplyRoundedRegion(this, Theme.ControlRadius, IconOnly);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -138,9 +200,9 @@ namespace YTDownloader
 
             if (!Enabled)
             {
-                fill = Theme.Surface;
-                border = Theme.Border;
-                text = Theme.TextDisabled;
+                fill = Theme.DisabledButtonSurface;
+                border = Theme.DisabledButtonBorder;
+                text = Theme.DisabledButtonText;
             }
 
             using (var path = IconOnly
@@ -164,11 +226,6 @@ namespace YTDownloader
             TextRenderer.DrawText(e.Graphics, Text, Font, bounds, text,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
-            if (Focused)
-            {
-                var focusBounds = Rectangle.Inflate(bounds, -4, -4);
-                ControlPaint.DrawFocusRectangle(e.Graphics, focusBounds, text, fill);
-            }
         }
     }
 
@@ -220,8 +277,20 @@ namespace YTDownloader
             Controls.Add(editor);
             MouseEnter += delegate { hovered = true; Invalidate(); };
             MouseLeave += delegate { hovered = false; Invalidate(); };
-            Resize += delegate { LayoutEditor(); };
             Click += delegate { editor.Focus(); };
+        }
+
+        protected override Size DefaultSize
+        {
+            get { return new Size(320, Theme.InputHeight); }
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            RoundedPanel.ApplyRoundedRegion(this, Theme.ControlRadius, false);
+            if (editor != null) LayoutEditor();
+            Invalidate();
         }
 
         internal void SetPlaceholder(string placeholder)
@@ -248,6 +317,7 @@ namespace YTDownloader
             {
                 Text = label,
                 Kind = ButtonKind.Secondary,
+                MinimumSize = new Size(Theme.TrailingButtonWidth, Theme.Space32),
                 Size = new Size(Theme.TrailingButtonWidth, Theme.Space32),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 TabIndex = 1
@@ -402,6 +472,18 @@ namespace YTDownloader
             Leave += delegate { Invalidate(); };
         }
 
+        protected override Size DefaultSize
+        {
+            get { return new Size(160, Theme.ControlHeight); }
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            RoundedPanel.ApplyRoundedRegion(this, Theme.ControlRadius, false);
+            Invalidate();
+        }
+
         private void SyncItems()
         {
             list.BeginUpdate();
@@ -529,7 +611,6 @@ namespace YTDownloader
                 e.Graphics.DrawLine(pen, centerX - Theme.Space4, centerY - 2, centerX, centerY + 2);
                 e.Graphics.DrawLine(pen, centerX, centerY + 2, centerX + Theme.Space4, centerY - 2);
             }
-            if (Focused) ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(bounds, -4, -4));
         }
 
         protected override void OnEnabledChanged(EventArgs e)
@@ -566,6 +647,7 @@ namespace YTDownloader
             TabStop = true;
             AutoSize = false;
             Height = Theme.ControlHeight;
+            MinimumSize = new Size(0, Theme.ControlHeight);
             Cursor = Cursors.Hand;
             Font = Theme.CreateFont(Theme.BodyFont, FontStyle.Regular);
             MouseEnter += delegate { hovered = true; Invalidate(); };
@@ -578,6 +660,7 @@ namespace YTDownloader
                 if (e.KeyCode == Keys.Space && Enabled) { Checked = !Checked; e.Handled = true; }
             };
             AccessibleRole = AccessibleRole.CheckButton;
+            EnabledChanged += delegate { Cursor = Enabled ? Cursors.Hand : Cursors.Default; Invalidate(); };
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -595,7 +678,7 @@ namespace YTDownloader
             }
             if (Checked)
             {
-                using (var pen = new Pen(Enabled ? Theme.PrimaryText : Theme.TextDisabled, 2f))
+                using (var pen = new Pen(Enabled ? Theme.OnAccent : Theme.TextDisabled, 2f))
                 {
                     pen.StartCap = LineCap.Round;
                     pen.EndCap = LineCap.Round;

@@ -30,15 +30,15 @@ namespace YTDownloader
         internal const int SettingsWindowHeight = 700;
         internal const int SettingsPadding = 24;
         internal const int SettingsFooterHeight = 72;
-        internal const int SettingsLabelWidth = 200;
-        internal const int SettingsSectionHeaderHeight = 36;
+        internal const int SettingsLabelWidth = 240;
+        internal const int SettingsSectionHeaderHeight = 40;
         internal const int SettingsDividerRowHeight = 9;
         internal const int SettingsRowHeight = 48;
-        internal const int TemplateSettingsRowHeight = 76;
-        internal const int TemplateRowHeight = 68;
+        internal const int TemplateSettingsRowHeight = 88;
+        internal const int TemplateRowHeight = 80;
         internal const int ToolStatusRowHeight = 92;
         internal const int ToolActionButtonWidth = 148;
-        internal const int TemplatePresetWidth = 170;
+        internal const int TemplatePresetWidth = 160;
         internal const int SaveButtonWidth = 140;
         internal const int CancelButtonWidth = 96;
         internal const int HeaderEyebrowHeight = 32;
@@ -61,7 +61,7 @@ namespace YTDownloader
         internal const int ComboItemHeight = 36;
         internal const int ComboMaxHeight = 252;
         internal const int TextBoxMinimumWidth = 80;
-        internal const int TextBoxMinimumHeight = 36;
+        internal const int TextBoxMinimumHeight = 40;
         internal const int TextBoxEditorHeight = 24;
         internal const int ComboMinimumWidth = 80;
         internal const int ComboPopupMinimumWidth = 120;
@@ -142,6 +142,10 @@ namespace YTDownloader
         internal static Color DangerPressed { get { return light ? Color.FromArgb(140, 27, 35) : Color.FromArgb(214, 55, 59); } }
         internal static Color Success { get { return light ? Color.FromArgb(16, 130, 77) : Color.FromArgb(61, 214, 140); } }
         internal static Color PrimaryText { get { return light ? Color.White : Color.FromArgb(11, 17, 26); } }
+        internal static Color OnAccent { get { return Color.White; } }
+        internal static Color DisabledButtonSurface { get { return light ? Color.FromArgb(240, 243, 247) : Color.FromArgb(21, 30, 46); } }
+        internal static Color DisabledButtonBorder { get { return light ? Color.FromArgb(215, 222, 231) : Color.FromArgb(30, 41, 59); } }
+        internal static Color DisabledButtonText { get { return light ? Color.FromArgb(83, 101, 125) : Color.FromArgb(143, 161, 184); } }
         internal static Color OnDanger { get { return Color.White; } }
         internal static Color SelectionTint { get { return Color.FromArgb(46, Accent); } }
         internal static Color SelectedRowTint { get { return Color.FromArgb(46, Accent); } }
