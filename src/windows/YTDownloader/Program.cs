@@ -140,8 +140,8 @@ namespace YTDownloader
             {
                 FlowDirection = FlowDirection.TopDown,
                 WrapContents = false,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                AutoSize = false,
+                Height = 1,
                 Width = Theme.ContentMaxWidth,
                 Location = Point.Empty,
                 BackColor = Ink,
@@ -617,7 +617,11 @@ namespace YTDownloader
             control.Width = Theme.ContentMaxWidth;
             if (height > 0) control.Height = height;
             control.Margin = new Padding(0, 0, 0, Theme.CardGap);
+            control.SizeChanged += PageChildLayoutChanged;
+            control.VisibleChanged += PageChildLayoutChanged;
+            control.MarginChanged += PageChildLayoutChanged;
             page.Controls.Add(control);
+            UpdatePageHeight();
         }
 
         private static Control CreateEmptyJobsState()
@@ -648,9 +652,34 @@ namespace YTDownloader
         private void CenterPage()
         {
             var availableWidth = Math.Max(1, body.ClientSize.Width - body.Padding.Horizontal);
-            page.Width = Math.Min(Theme.ContentMaxWidth, availableWidth);
-            foreach (Control control in page.Controls) control.Width = page.Width;
+            var width = Math.Min(Theme.ContentMaxWidth, availableWidth);
+            page.Width = width;
+            foreach (Control control in page.Controls)
+            {
+                control.MaximumSize = new Size(width, 0);
+                control.MinimumSize = new Size(width, control.MinimumSize.Height);
+                control.Width = width;
+            }
+            page.PerformLayout();
+            UpdatePageHeight();
             page.Left = body.Padding.Left + Math.Max(0, (availableWidth - page.Width) / 2);
+        }
+
+        private void PageChildLayoutChanged(object sender, EventArgs e)
+        {
+            UpdatePageHeight();
+        }
+
+        private void UpdatePageHeight()
+        {
+            if (page == null) return;
+            var height = page.Padding.Vertical;
+            foreach (Control control in page.Controls)
+            {
+                if (!control.Visible) continue;
+                height += control.Height + control.Margin.Vertical;
+            }
+            page.Height = Math.Max(1, height);
         }
 
         private int JobsContentWidth()
@@ -1603,6 +1632,8 @@ namespace YTDownloader
             private readonly Dictionary<string, Control> fields = new Dictionary<string, Control>();
             private readonly Label status;
             private readonly ModernSpinner toolSpinner;
+            private readonly Panel content;
+            private readonly TableLayoutPanel grid;
             private TableLayoutPanel sectionGrid;
 
             public SettingsForm(MainForm main, Dictionary<string, object> current)
@@ -1620,7 +1651,7 @@ namespace YTDownloader
                 BackColor = Ink;
                 ForeColor = Cream;
                 Font = Theme.CreateFont(Theme.BodyFont, FontStyle.Regular);
-                var content = new Panel
+                content = new Panel
                 {
                     Dock = DockStyle.Fill,
                     AutoScroll = true,
@@ -1628,7 +1659,7 @@ namespace YTDownloader
                     BackColor = Ink,
                     Tag = "background"
                 };
-                var grid = new TableLayoutPanel
+                grid = new TableLayoutPanel
                 {
                     Dock = DockStyle.Top,
                     AutoSize = true,
@@ -1683,6 +1714,8 @@ namespace YTDownloader
                 AddAction(actions, "Reset settings", ResetSettings);
                 AddRow(sectionGrid, "", actions, null);
                 content.Controls.Add(grid);
+                content.Resize += delegate { ResizeSettingsGrid(); };
+                ResizeSettingsGrid();
                 Theme.EnableDarkScrollbars(content);
 
                 var footer = new Panel
@@ -1718,7 +1751,35 @@ namespace YTDownloader
                 AcceptButton = save;
                 CancelButton = cancel;
                 Shown += LoadToolStatus;
-                Shown += delegate { owner.ApplyTheme(this); };
+                Shown += delegate
+                {
+                    ResizeSettingsGrid();
+                    owner.ApplyTheme(this);
+                };
+            }
+
+            private void ResizeSettingsGrid()
+            {
+                var width = Math.Max(1, content.ClientSize.Width - content.Padding.Horizontal);
+                grid.MaximumSize = new Size(width, 0);
+                grid.MinimumSize = new Size(width, grid.MinimumSize.Height);
+                grid.Width = width;
+                foreach (Control control in grid.Controls)
+                {
+                    control.MaximumSize = new Size(width, 0);
+                    control.MinimumSize = new Size(width, control.MinimumSize.Height);
+                    control.Width = width;
+                    var card = control as RoundedPanel;
+                    if (card == null || card.Controls.Count == 0) continue;
+                    var section = card.Controls[0] as TableLayoutPanel;
+                    if (section == null) continue;
+                    var sectionWidth = Math.Max(1, width - card.Padding.Horizontal);
+                    section.MaximumSize = new Size(sectionWidth, 0);
+                    section.MinimumSize = new Size(sectionWidth, section.MinimumSize.Height);
+                    section.Width = sectionWidth;
+                }
+                grid.PerformLayout();
+                content.PerformLayout();
             }
 
             private void AddSection(TableLayoutPanel grid, string title)
