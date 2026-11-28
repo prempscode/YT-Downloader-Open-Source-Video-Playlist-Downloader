@@ -21,8 +21,6 @@
     cursorX: -10000,
     cursorY: -10000,
     pointerActive: false,
-    dragging: false,
-    lastTouchY: 0,
     introShown: false,
     plants: [],
     stars: [],
@@ -299,13 +297,7 @@
   }
 
   canvas.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "touch") {
-      if (!state.dragging) return;
-      const delta = event.clientY - state.lastTouchY;
-      state.cameraTarget -= delta * .0012;
-      state.lastTouchY = event.clientY;
-      return;
-    }
+    if (event.pointerType === "touch") return;
     state.pointerActive = true;
     state.cursorX = event.clientX;
     state.cursorY = event.clientY;
@@ -315,18 +307,9 @@
     state.cursorX = -10000;
     state.cursorY = -10000;
   });
-  canvas.addEventListener("pointerdown", (event) => {
-    if (event.pointerType !== "touch") return;
-    state.dragging = true;
-    state.lastTouchY = event.clientY;
-    canvas.setPointerCapture(event.pointerId);
-  });
-  canvas.addEventListener("pointerup", () => { state.dragging = false; });
-  canvas.addEventListener("pointercancel", () => { state.dragging = false; });
   canvas.addEventListener("wheel", (event) => {
-    event.preventDefault();
     state.cameraTarget += event.deltaY * .00006;
-  }, { passive: false });
+  }, { passive: true });
 
   window.addEventListener("resize", resize);
   resize();

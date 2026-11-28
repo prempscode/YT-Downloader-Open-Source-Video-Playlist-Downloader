@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "motionsites": {
+      "type": "http",
+      "url": "https://studio.motionsites.ai/api/mcp"
+    }
+  }
+}
