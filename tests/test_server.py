@@ -20,6 +20,7 @@ class LocalAppServerTests(unittest.TestCase):
         thread.start()
         base = "http://127.0.0.1:%d" % app.PORT[0]
         try:
+            self.assertIsNone(app.wait_for_app_server(base))
             with urlopen(base + "/") as response:
                 page = response.read().decode("utf-8")
             self.assertIn('id="setupGate"', page)

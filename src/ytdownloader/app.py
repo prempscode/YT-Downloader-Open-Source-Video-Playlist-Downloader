@@ -8,6 +8,7 @@ CLI:  python -m ytdownloader list URL
 import os, sys, re, json, time, uuid, secrets, shutil, threading, subprocess, socket
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
+from urllib.request import urlopen
 
 from .paths import BIN_DIR, DATA_DIR, LOG_FILE, SETTINGS_FILE, UI_FILE
 from .tool_setup import install_tools
@@ -682,10 +683,29 @@ class Handler(BaseHTTPRequestHandler):
 def free_port():
     s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
 
+
+def wait_for_app_server(url, timeout=10.0):
+    deadline = time.monotonic() + timeout
+    last_error = None
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise RuntimeError("The local app server did not become ready: %s" % last_error)
+        try:
+            with urlopen(url, timeout=min(1.0, remaining)) as response:
+                page = response.read().decode("utf-8")
+            if response.status != 200 or 'id="setupGate"' not in page:
+                raise RuntimeError("The local app server returned an invalid interface page.")
+            return
+        except OSError as error:
+            last_error = error
+            time.sleep(min(.05, max(0, deadline - time.monotonic())))
+
+
 def open_native_window(url):
     import webview
 
-    webview.create_window(
+    window = webview.create_window(
         "YT Downloader",
         url=url,
         width=1080,
@@ -695,6 +715,7 @@ def open_native_window(url):
         text_select=True,
         zoomable=True,
     )
+    window.events.loaded += lambda: log("desktop window content loaded")
     webview.start(gui="edgechromium")
 
 
@@ -735,7 +756,10 @@ def gui():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     start_setup()
     try:
-        open_native_window("http://127.0.0.1:%d/" % PORT[0])
+        url = "http://127.0.0.1:%d/" % PORT[0]
+        wait_for_app_server(url)
+        log("local app interface is ready")
+        open_native_window(url)
         while has_background_work():
             time.sleep(.5)
     except Exception as error:

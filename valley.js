@@ -1,13 +1,17 @@
 (() => {
   const canvas = document.querySelector("#valley-canvas");
   const context = canvas && canvas.getContext("2d", { alpha: false });
-  if (!canvas || !context) {
-    throw new Error("Fernhollow could not initialize its canvas.");
-  }
-
   const ui = document.querySelector("#ui");
   const loader = document.querySelector("#loader");
+  if (!canvas || !context) {
+    if (loader) loader.classList.add("gone");
+    if (ui) ui.classList.add("on");
+    return;
+  }
+
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const plantCount = Math.min(420, Math.max(160, Math.round(window.innerWidth * window.innerHeight / 4000)));
+  const frameInterval = 1000 / 60;
   const state = {
     width: 0,
     height: 0,
@@ -33,7 +37,7 @@
   }
 
   const flowerColors = ["#d9b8ff", "#9fe7d2", "#f0d7a1", "#b9d9ff", "#e7a9c2"];
-  for (let index = 0; index < 1150; index += 1) {
+  for (let index = 0; index < plantCount; index += 1) {
     state.plants.push({
       x: random() * 2 - 1,
       depth: random(),
@@ -52,12 +56,13 @@
       phase: random() * Math.PI * 2,
     });
   }
+  state.plants.sort((a, b) => a.depth - b.depth);
 
   function resize() {
     const bounds = canvas.getBoundingClientRect();
     state.width = Math.max(1, bounds.width);
     state.height = Math.max(1, bounds.height);
-    state.pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    state.pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
     canvas.width = Math.round(state.width * state.pixelRatio);
     canvas.height = Math.round(state.height * state.pixelRatio);
     context.setTransform(state.pixelRatio, 0, 0, state.pixelRatio, 0, 0);
@@ -187,10 +192,10 @@
     const { x, y, depth, size } = projection;
     if (y < state.height * .47 || y > state.height * 1.08) return;
 
-    const dx = x - state.cursorX;
-    const dy = y - state.cursorY;
-    const distance = Math.hypot(dx, dy);
     const reach = Math.max(75, state.width * .075);
+    const dx = state.pointerActive ? x - state.cursorX : 0;
+    const dy = state.pointerActive ? y - state.cursorY : 0;
+    const distance = state.pointerActive ? Math.hypot(dx, dy) : Infinity;
     const force = state.pointerActive ? Math.pow(clamp(1 - distance / reach, 0, 1), 2) : 0;
     const away = distance > .01 ? 1 / distance : 0;
     const hoverScatter = state.hover * (.12 + depth * .23) * Math.max(state.width, state.height);
@@ -221,8 +226,9 @@
       context.stroke();
     } else {
       const color = highlight > .12 ? "#f2e7b5" : plant.color;
-      context.shadowBlur = Math.min(20, bloom * (2 + highlight * 4));
-      context.shadowColor = color;
+      const glow = highlight > .35;
+      context.shadowBlur = glow ? Math.min(20, bloom * (2 + highlight * 4)) : 0;
+      if (glow) context.shadowColor = color;
       for (let petal = 0; petal < plant.petals; petal += 1) {
         context.save();
         context.rotate((Math.PI * 2 * petal) / plant.petals);
@@ -232,7 +238,7 @@
         context.fill();
         context.restore();
       }
-      context.shadowBlur = Math.min(18, bloom * 3);
+      context.shadowBlur = glow ? Math.min(18, bloom * 3) : 0;
       context.fillStyle = highlight > .12 ? "#fff3c6" : "#e2d89e";
       context.beginPath();
       context.arc(0, 0, Math.max(.7, bloom * .2), 0, Math.PI * 2);
@@ -242,9 +248,9 @@
   }
 
   function drawPlants() {
-    const projections = state.plants.map((plant) => ({ plant, projection: projectPlant(plant) }));
-    projections.sort((a, b) => a.projection.depth - b.projection.depth);
-    for (const item of projections) drawPlant(item.plant, item.projection);
+    for (const plant of state.plants) {
+      drawPlant(plant, projectPlant(plant));
+    }
   }
 
   function drawVignette(speed) {
@@ -258,6 +264,10 @@
   }
 
   function render(now) {
+    if (now - state.previousTime < frameInterval) {
+      window.requestAnimationFrame(render);
+      return;
+    }
     const elapsed = state.previousTime ? Math.min((now - state.previousTime) / 1000, .05) : 0;
     state.previousTime = now;
     state.time += elapsed;
@@ -275,12 +285,10 @@
     drawPlants();
     drawVignette(Math.min(1, Math.abs(state.camera - oldCamera) * 300));
 
-    if (!state.introShown && state.time > .85) {
+    if (!state.introShown) {
       state.introShown = true;
       if (loader) loader.classList.add("gone");
-      window.setTimeout(() => {
-        if (ui) ui.classList.add("on");
-      }, 400);
+      if (ui) ui.classList.add("on");
     }
 
     window.requestAnimationFrame(render);
@@ -296,18 +304,20 @@
     window.dispatchEvent(new CustomEvent("fern-hollow-transition", { detail: { active: false } }));
   }
 
-  canvas.addEventListener("pointermove", (event) => {
+  window.addEventListener("pointermove", (event) => {
     if (event.pointerType === "touch") return;
     state.pointerActive = true;
     state.cursorX = event.clientX;
     state.cursorY = event.clientY;
   });
-  canvas.addEventListener("pointerleave", () => {
+  function clearPointer() {
     state.pointerActive = false;
     state.cursorX = -10000;
     state.cursorY = -10000;
-  });
-  canvas.addEventListener("wheel", (event) => {
+  }
+  window.addEventListener("blur", clearPointer);
+  document.addEventListener("pointerleave", clearPointer);
+  window.addEventListener("wheel", (event) => {
     state.cameraTarget += event.deltaY * .00006;
   }, { passive: true });
 

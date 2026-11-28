@@ -1,6 +1,5 @@
 from importlib.metadata import distribution
 from pathlib import Path
-import shutil
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +29,9 @@ def main():
         for item in license_files:
             source = Path(installed.locate_file(item))
             destination = LICENSE_DIR / (name + "-" + source.name)
-            shutil.copyfile(source, destination)
+            text = source.read_text(encoding="utf-8")
+            normalized = "\n".join(line.rstrip() for line in text.splitlines()).rstrip() + "\n"
+            destination.write_text(normalized, encoding="utf-8", newline="\n")
     print("Copied native-window dependency licenses to", LICENSE_DIR)
 
 
