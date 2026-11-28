@@ -23,6 +23,8 @@ class LocalAppServerTests(unittest.TestCase):
             with urlopen(base + "/") as response:
                 page = response.read().decode("utf-8")
             self.assertIn('id="setupGate"', page)
+            self.assertIn("--accent:#40a2d8", page)
+            self.assertIn("YOUTUBE VIDEO &amp; PLAYLIST DOWNLOADER", page)
             self.assertNotIn("__TOKEN__", page)
 
             request = Request(base + "/api/setup", headers={"X-Token": app.TOKEN})

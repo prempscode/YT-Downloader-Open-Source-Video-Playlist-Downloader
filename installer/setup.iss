@@ -23,12 +23,14 @@ WizardStyle=modern
 Compression=lzma2/ultra64
 SolidCompression=yes
 CloseApplications=yes
+SetupIconFile=..\assets\yt-downloader.ico
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Files]
 Source: "..\build\app\YouTubeDownloader.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build\app\MicrosoftEdgeWebView2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 Source: "..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
 
@@ -37,4 +39,5 @@ Name: "{autoprograms}\YT Downloader"; Filename: "{app}\YouTubeDownloader.exe"; W
 Name: "{autodesktop}\YT Downloader"; Filename: "{app}\YouTubeDownloader.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
+Filename: "{tmp}\MicrosoftEdgeWebView2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing the Windows app runtime..."; Flags: runhidden waituntilterminated
 Filename: "{app}\YouTubeDownloader.exe"; Description: "Launch YT Downloader"; Flags: nowait postinstall skipifsilent

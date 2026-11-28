@@ -21,6 +21,19 @@ if ($LASTEXITCODE -ne 0) {
     throw "Could not install the build requirements."
 }
 
+Write-Host "Collecting native-window dependency licenses..."
+& py -3 (Join-Path $root "scripts\copy_runtime_licenses.py")
+if ($LASTEXITCODE -ne 0) {
+    throw "Could not collect the native-window dependency licenses."
+}
+
+$icon = Join-Path $root "assets\yt-downloader.ico"
+Write-Host "Creating the YT Downloader app icon..."
+& py -3 (Join-Path $root "scripts\create_icon.py")
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $icon)) {
+    throw "Could not create the YT Downloader app icon."
+}
+
 Write-Host "Building YouTubeDownloader.exe..."
 $entrypoint = Join-Path $root "scripts\entrypoint.py"
 $uiFile = Join-Path $root "src\ytdownloader\ui\index.html"
@@ -30,6 +43,10 @@ $uiFile = Join-Path $root "src\ytdownloader\ui\index.html"
     --onefile `
     --noconsole `
     --name YouTubeDownloader `
+    --icon $icon `
+    --collect-all webview `
+    --collect-all clr_loader `
+    --collect-all pythonnet `
     --paths src `
     --add-data "$uiFile;ui" `
     --distpath build\app `
@@ -43,6 +60,18 @@ if ($LASTEXITCODE -ne 0) {
 $exe = Join-Path $root "build\app\YouTubeDownloader.exe"
 if (-not (Test-Path -LiteralPath $exe)) {
     throw "Build finished without creating the application executable."
+}
+
+$webViewBootstrapper = Join-Path $root "build\app\MicrosoftEdgeWebView2Setup.exe"
+Write-Host "Downloading the Microsoft WebView2 Runtime bootstrapper..."
+Invoke-WebRequest `
+    -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" `
+    -OutFile $webViewBootstrapper `
+    -UseBasicParsing
+$signature = Get-AuthenticodeSignature -LiteralPath $webViewBootstrapper
+if ($signature.Status -ne [System.Management.Automation.SignatureStatus]::Valid -or
+    $signature.SignerCertificate.Subject -notmatch "Microsoft") {
+    throw "The WebView2 Runtime bootstrapper did not have a valid Microsoft signature."
 }
 
 $distDir = Join-Path $root "dist"

@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>YT Downloader</title>
 <style>
-:root{--accent:#55ddff;--ink:#061118;--bg:#080e15;--fg:#e7f7ff;--mut:#8ba5b6;--line:#1b3444;--soft:#0e1b27;--panel:#0d1822;--err:#ff7794;color-scheme:dark}
-:root[data-theme=light]{--accent:#008bb5;--ink:#f4fcff;--bg:#f4faff;--fg:#10232e;--mut:#526d7d;--line:#d6e5ec;--soft:#eaf4f8;--panel:#fff;--err:#c02652;color-scheme:light}
+:root{--accent:#40a2d8;--blue:#0b60b0;--ink:#000000;--bg:#000000;--fg:#f0edcf;--mut:#b8c5cc;--line:#0b60b0;--soft:#071726;--panel:#06121e;--err:#ff9a9a;color-scheme:dark}
+:root[data-theme=light]{--accent:#0b60b0;--blue:#0b60b0;--ink:#fff;--bg:#f0edcf;--fg:#000;--mut:#42525c;--line:#0b60b0;--soft:#e5e1c5;--panel:#faf9ef;--err:#9f1831;color-scheme:light}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:radial-gradient(ellipse at 50% -20%,rgba(31,130,164,.18),transparent 55%),var(--bg);color:var(--fg);font:15px/1.55 "Inter","Segoe UI Variable","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
+body{background:radial-gradient(ellipse at 50% -20%,rgba(11,96,176,.2),transparent 55%),var(--bg);color:var(--fg);font:16px/1.6 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
@@ -18,7 +18,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:4px
 .icon-defs{position:absolute;width:0;height:0;overflow:hidden}
 .icon{width:18px;height:18px;display:inline-block;flex:none;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .logo{font-weight:800;font-size:18px;letter-spacing:-.025em;display:flex;align-items:center;gap:10px}
-.logo-mark{width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(85,221,255,.25);border-radius:11px;background:rgba(85,221,255,.1);color:var(--accent)}
+.logo-mark{width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(64,162,216,.45);border-radius:11px;background:rgba(11,96,176,.2);color:var(--accent)}
 .logo-mark .icon{width:19px;height:19px}
 .link{display:inline-flex;align-items:center;gap:7px;background:none;border:0;padding:6px 10px;border-radius:8px;color:var(--mut);transition:color .15s,background .15s}
 .link .icon{width:16px;height:16px}
@@ -35,10 +35,10 @@ h1{font-size:clamp(30px,6vw,46px);line-height:1.05;letter-spacing:-.045em;margin
 .local-badge .icon{width:14px;height:14px;color:var(--accent)}
 .field{display:flex;gap:10px;align-items:stretch}
 .field input[type=text]{flex:1;min-width:0;font-size:17px;padding:14px 16px;border:1.5px solid var(--line);border-radius:14px;background:var(--soft);transition:border-color .2s,box-shadow .2s}
-.field input[type=text]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(85,221,255,.14)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#70e5ff,#39c8ed);color:var(--ink);border:0;border-radius:12px;padding:0 22px;font-weight:750;min-height:50px;transition:transform .15s,filter .2s,box-shadow .2s;box-shadow:0 5px 18px rgba(46,195,231,.12)}
+.field input[type=text]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(64,162,216,.2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--blue);color:#f0edcf;border:0;border-radius:12px;padding:0 22px;font-weight:750;min-height:50px;transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s;box-shadow:0 6px 20px rgba(11,96,176,.25)}
 .btn .icon{width:17px;height:17px}
-.btn:hover{filter:brightness(.95)}.btn:active{transform:scale(.97)}
+.btn:hover{box-shadow:0 10px 28px rgba(64,162,216,.32);transform:translateY(-1px)}.btn:active{transform:scale(.98)}
 .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
 .btn.ghost{background:transparent;color:var(--fg);border:2px solid var(--line);font-weight:600}
 .btn.ghost:hover{border-color:var(--fg);filter:none}
@@ -68,7 +68,7 @@ h1{font-size:clamp(30px,6vw,46px);line-height:1.05;letter-spacing:-.045em;margin
 .row{display:grid;grid-template-columns:86px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px 12px 16px;position:relative;transition:background .15s,border-color .15s,transform .15s}
 .row:hover{background:var(--soft)}
 .row::before{content:"";position:absolute;left:-1px;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--accent);transform:scaleY(0);transition:transform .18s}
-.row[aria-checked=true]{background:rgba(85,221,255,.07);border-color:rgba(85,221,255,.45)}
+.row[aria-checked=true]{background:rgba(11,96,176,.18);border-color:rgba(64,162,216,.58)}
 .row[aria-checked=true]::before{transform:scaleY(1)}
 .row b{font-size:19px;letter-spacing:-.02em}
 .row .m{color:var(--mut);font-size:13.5px}
@@ -118,14 +118,14 @@ pre{background:var(--soft);padding:10px;border-radius:8px;max-height:180px;overf
 @media(max-width:560px){.vid{flex-direction:column;align-items:flex-start}.row{grid-template-columns:70px 1fr}.row .r{grid-column:2;text-align:left}.set{grid-template-columns:1fr}}
 @media(max-width:560px){.url-card{padding:14px}.url-card-head{align-items:flex-start;flex-direction:column}.url-card .field{flex-direction:column}.url-card .field .btn{width:100%}.result-card{padding:14px}.tabs{gap:0}.tab{padding:10px 8px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
-.setup-gate{position:fixed;inset:0;z-index:10;display:none;place-items:center;padding:24px;background:rgba(4,9,15,.84);backdrop-filter:blur(16px)}
+.setup-gate{position:fixed;inset:0;z-index:10;display:none;place-items:center;padding:24px;background:rgba(0,0,0,.84);backdrop-filter:blur(16px)}
 .setup-gate.on{display:grid;animation:fade .25s}
-.setup-card{width:min(440px,100%);padding:32px;border:1px solid #244659;border-radius:22px;background:linear-gradient(150deg,#111f2c,#0a121b);box-shadow:0 24px 90px rgba(0,0,0,.48);text-align:center}
-.setup-mark{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 16px;border-radius:17px;background:rgba(85,221,255,.12);color:var(--accent);font-size:28px}
+.setup-card{width:min(440px,100%);padding:32px;border:1px solid #0b60b0;border-radius:22px;background:linear-gradient(150deg,#06121e,#000000);box-shadow:0 24px 90px rgba(0,0,0,.48);text-align:center}
+.setup-mark{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 16px;border-radius:17px;background:rgba(11,96,176,.24);color:var(--accent);font-size:28px}
 .setup-card h2{margin:0 0 8px;font-size:22px}
 .setup-card p{margin:0;color:var(--mut)}
-.setup-meter{height:8px;margin:22px 0 10px;border-radius:8px;background:#1a2a37;overflow:hidden}
-.setup-meter i{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#2bbbe3,#72e6ff);transition:width .35s ease}
+.setup-meter{height:8px;margin:22px 0 10px;border-radius:8px;background:#071726;overflow:hidden}
+.setup-meter i{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#0b60b0,#40a2d8);transition:width .45s cubic-bezier(.2,.8,.2,1)}
 .setup-detail{min-height:24px;color:var(--mut);font-size:13px}
 .setup-card .btn{margin-top:16px}
 .setup-foot{display:block;margin-top:20px;color:var(--mut);font-size:12px}
@@ -166,9 +166,9 @@ pre{background:var(--soft);padding:10px;border-radius:8px;max-height:180px;overf
 </header>
 
 <main>
-  <div class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sparkle"></use></svg> YOUR LITTLE DOWNLOAD STUDIO</div>
-  <h1>Let's get your next download ready.</h1>
-  <p class="hero-copy">A cozy, simple place to save videos for later.</p>
+  <div class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sparkle"></use></svg> YOUTUBE VIDEO &amp; PLAYLIST DOWNLOADER</div>
+  <h1>Download what you love.</h1>
+  <p class="hero-copy">Save videos and playlists in your preferred format, with downloads organized right on this PC.</p>
   <section class="card url-card" aria-label="Video link">
     <div class="url-card-head"><span>Paste a video or playlist link</span><span class="local-badge"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-shield"></use></svg>Runs on this PC</span></div>
     <div class="field">

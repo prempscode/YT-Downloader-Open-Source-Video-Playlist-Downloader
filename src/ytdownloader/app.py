@@ -5,7 +5,7 @@ GUI:  python -m ytdownloader
 CLI:  python -m ytdownloader list URL
       python -m ytdownloader get URL [--mode combined|video|audio] [--height 1080] [--out DIR]
 """
-import os, sys, re, json, time, uuid, secrets, shutil, threading, subprocess, socket, webbrowser
+import os, sys, re, json, time, uuid, secrets, shutil, threading, subprocess, socket
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
@@ -606,7 +606,6 @@ def open_path(path, reveal):
 
 # ---------------------------------------------------------------- HTTP
 TOKEN = secrets.token_urlsafe(24)
-LAST_PING = [time.time()]
 PORT = [0]
 
 class Handler(BaseHTTPRequestHandler):
@@ -642,7 +641,6 @@ class Handler(BaseHTTPRequestHandler):
 
     def route(self, method, path, b):
         if self.headers.get("X-Token") != TOKEN: return self._json({"error": "Unauthorized"}, 403)
-        LAST_PING[0] = time.time()
         try:
             if path == "/api/ping": return self._json({"ok": True})
             if path == "/api/setup":
@@ -684,34 +682,69 @@ class Handler(BaseHTTPRequestHandler):
 def free_port():
     s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
 
-def open_window(url):
-    cands = [shutil.which("msedge"), shutil.which("chrome")]
-    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
-        if base:
-            cands += [os.path.join(base, "Microsoft", "Edge", "Application", "msedge.exe"),
-                      os.path.join(base, "Google", "Chrome", "Application", "chrome.exe")]
-    for c in cands:
-        if c and os.path.isfile(c):
-            subprocess.Popen([c, "--app=" + url, "--window-size=960,900"]); return
-    webbrowser.open(url)
+def open_native_window(url):
+    import webview
 
-def watchdog():
-    while True:
-        time.sleep(5)
-        busy = any(j["status"] in ("queued", "starting", "downloading", "merging") for j in JOBS.values())
-        if not busy and time.time() - LAST_PING[0] > 45:
-            log("window closed, exiting"); os._exit(0)
+    webview.create_window(
+        "YT Downloader",
+        url=url,
+        width=1080,
+        height=820,
+        min_size=(760, 620),
+        background_color="#000000",
+        text_select=True,
+        zoomable=True,
+    )
+    webview.start(gui="edgechromium")
+
+
+def has_background_work():
+    setup_active = SETUP_THREAD is not None and SETUP_THREAD.is_alive()
+    with LOCK:
+        downloads_active = any(
+            job["status"] in ("queued", "starting", "downloading", "merging")
+            for job in JOBS.values()
+        )
+    return setup_active or downloads_active
+
+
+def show_launch_error(error):
+    log("desktop window failed to launch: %r" % error)
+    message = (
+        "YT Downloader could not open its desktop window.\n\n"
+        "Check that Microsoft Edge WebView2 Runtime is installed, then try again.\n\n"
+        "Details: %s\n\nLog file: %s" % (error, LOG_FILE)
+    )
+    if os.name == "nt":
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(None, message, "YT Downloader", 0x10)
+    else:
+        print(message, file=sys.stderr)
 
 def gui():
+    try:
+        import webview
+    except ImportError as error:
+        show_launch_error(error)
+        return 1
+
     PORT[0] = free_port()
     srv = ThreadingHTTPServer(("127.0.0.1", PORT[0]), Handler)
     threading.Thread(target=scheduler, daemon=True).start()
-    threading.Thread(target=watchdog, daemon=True).start()
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     start_setup()
-    LAST_PING[0] = time.time()
-    open_window("http://127.0.0.1:%d/" % PORT[0])
-    while True: time.sleep(3600)
+    try:
+        open_native_window("http://127.0.0.1:%d/" % PORT[0])
+        while has_background_work():
+            time.sleep(.5)
+    except Exception as error:
+        show_launch_error(error)
+        return 1
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    return 0
 
 
 # ---------------------------------------------------------------- CLI
@@ -760,8 +793,7 @@ def main():
             print("Tool setup failed:", e)
             return 1
         return cli(sys.argv[1:])
-    gui()
-    return 0
+    return gui()
 
 
 if __name__ == "__main__":
