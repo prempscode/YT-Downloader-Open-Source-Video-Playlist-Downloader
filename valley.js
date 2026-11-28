@@ -10,7 +10,7 @@
   }
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const plantCount = Math.min(420, Math.max(160, Math.round(window.innerWidth * window.innerHeight / 4000)));
+  const plantCount = Math.min(240, Math.max(100, Math.round(window.innerWidth * window.innerHeight / 6000)));
   const frameInterval = 1000 / 60;
   const state = {
     width: 0,
@@ -48,7 +48,7 @@
       petals: 4 + Math.floor(random() * 3),
     });
   }
-  for (let index = 0; index < 150; index += 1) {
+  for (let index = 0; index < 90; index += 1) {
     state.stars.push({
       x: random(),
       y: random() * .52,
@@ -62,7 +62,7 @@
     const bounds = canvas.getBoundingClientRect();
     state.width = Math.max(1, bounds.width);
     state.height = Math.max(1, bounds.height);
-    state.pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+    state.pixelRatio = Math.min(window.devicePixelRatio || 1, 1);
     canvas.width = Math.round(state.width * state.pixelRatio);
     canvas.height = Math.round(state.height * state.pixelRatio);
     context.setTransform(state.pixelRatio, 0, 0, state.pixelRatio, 0, 0);
@@ -253,16 +253,6 @@
     }
   }
 
-  function drawVignette(speed) {
-    const { width, height } = state;
-    const vignette = context.createRadialGradient(width * .5, height * .48, height * .13, width * .5, height * .48, Math.max(width, height) * (.67 - speed * .1));
-    vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
-    vignette.addColorStop(.72, "rgba(0, 0, 0, .08)");
-    vignette.addColorStop(1, `rgba(0, 0, 0, ${.55 + speed * .15})`);
-    context.fillStyle = vignette;
-    context.fillRect(0, 0, width, height);
-  }
-
   function render(now) {
     if (now - state.previousTime < frameInterval) {
       window.requestAnimationFrame(render);
@@ -275,7 +265,6 @@
     if (!reducedMotion && state.hoverTarget < .01) {
       state.cameraTarget += elapsed * .012;
     }
-    const oldCamera = state.camera;
     state.camera = mix(state.camera, state.cameraTarget, 1 - Math.exp(-elapsed * 2.8));
     state.hover = mix(state.hover, state.hoverTarget, 1 - Math.exp(-elapsed * 2.2));
 
@@ -283,7 +272,6 @@
     drawSky();
     drawValley();
     drawPlants();
-    drawVignette(Math.min(1, Math.abs(state.camera - oldCamera) * 300));
 
     if (!state.introShown) {
       state.introShown = true;
