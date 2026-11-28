@@ -135,6 +135,8 @@ namespace YTDownloader
         {
             Kind = ButtonKind.Secondary;
             Size = new Size(Theme.ButtonMinWidth, Theme.ControlHeight);
+            MaximumSize = new Size(0, Theme.DownloadButtonHeight);
+            Padding = new Padding(Theme.Space8, Theme.Space4, Theme.Space8, Theme.Space4);
             Font = Theme.CreateFont(Theme.BodyFont, FontStyle.Bold);
             Cursor = Cursors.Hand;
             FlatStyle = FlatStyle.Flat;
@@ -223,9 +225,30 @@ namespace YTDownloader
                     e.Graphics.DrawPath(pen, path);
                 }
             }
-            TextRenderer.DrawText(e.Graphics, Text, Font, bounds, text,
+            var textBounds = IconOnly
+                ? bounds
+                : new Rectangle(bounds.Left + Padding.Left, bounds.Top + Padding.Top,
+                    Math.Max(0, bounds.Width - Padding.Horizontal),
+                    Math.Max(0, bounds.Height - Padding.Vertical));
+            var textFont = Font;
+            if (!IconOnly && !String.IsNullOrEmpty(Text))
+            {
+                for (var size = Font.Size; size >= 8f; size -= 0.5f)
+                {
+                    var candidate = size == Font.Size ? Font : Theme.CreateFont(size, Font.Style);
+                    var measured = TextRenderer.MeasureText(Text, candidate, Size.Empty,
+                        TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+                    if (measured.Width <= textBounds.Width)
+                    {
+                        textFont = candidate;
+                        break;
+                    }
+                    textFont = candidate;
+                }
+            }
+            TextRenderer.DrawText(e.Graphics, Text, textFont, textBounds, text,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
-                TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
+                TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
         }
     }
 
@@ -255,6 +278,7 @@ namespace YTDownloader
             ForeColor = Theme.Text;
             Height = Theme.InputHeight;
             MinimumSize = new Size(Theme.TextBoxMinimumWidth, Theme.TextBoxMinimumHeight);
+            MaximumSize = new Size(0, Theme.InputHeight);
             Margin = Padding.Empty;
             AccessibleRole = AccessibleRole.Text;
             Padding = new Padding(Theme.Space12, Theme.Space8, Theme.Space12, Theme.Space8);

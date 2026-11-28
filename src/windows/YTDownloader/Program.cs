@@ -49,7 +49,8 @@ namespace YTDownloader
         private readonly string apiRoot;
         private readonly string token;
         private readonly Panel body;
-        private readonly TableLayoutPanel page;
+        private readonly Panel pageHost;
+        private readonly Panel page;
         private readonly RoundedPanel setupCard;
         private readonly Label setupMessage;
         private readonly Label setupDetail;
@@ -76,6 +77,7 @@ namespace YTDownloader
         private readonly ModernButton clearJobs;
         private readonly Control emptyJobsState;
         private readonly PictureBox videoThumbnail;
+        private readonly Label thumbnailPlaceholder;
         private readonly ModernButton pasteButton;
         private readonly ToolTip jobActionToolTip = new ToolTip();
         private readonly Label note;
@@ -91,10 +93,11 @@ namespace YTDownloader
         private bool setupReady;
         private bool analyzing;
         private volatile bool analyzeCancelRequested;
+        private bool updatingPageLayout;
         private HttpWebRequest analyzeRequest;
         private SynchronizationContext uiContext;
         private string activeAnalysisId;
-        private string jobsSignature = "";
+        private string jobsSignature = null;
 
         public MainForm()
         {
@@ -132,39 +135,50 @@ namespace YTDownloader
                 Dock = DockStyle.Fill,
                 AutoScroll = true,
                 BackColor = Ink,
-                Padding = new Padding(Theme.Space32, Theme.Space24,
-                    Theme.Space32 + SystemInformation.VerticalScrollBarWidth, Theme.Space24)
+                Padding = new Padding(Theme.Space32, Theme.Space24, Theme.Space32, Theme.Space24)
             };
             body.Tag = "background";
-            page = new TableLayoutPanel
+            pageHost = new Panel
             {
                 Dock = DockStyle.Top,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                ColumnCount = 1,
-                RowCount = 0,
+                Height = 1,
+                BackColor = Ink,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty,
+                Tag = "background"
+            };
+            page = new Panel
+            {
+                Dock = DockStyle.None,
+                AutoSize = false,
                 Width = Theme.ContentMaxWidth,
                 BackColor = Ink,
                 Margin = Padding.Empty,
                 Padding = Padding.Empty,
                 Tag = "background"
             };
-            page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            page.SizeChanged += delegate { body.AutoScrollMinSize = new Size(0, page.Height); };
-            body.Controls.Add(page);
+            pageHost.Controls.Add(page);
+            var lastPageHostWidth = -1;
+            pageHost.SizeChanged += delegate
+            {
+                var width = pageHost.ClientSize.Width;
+                if (width == lastPageHostWidth) return;
+                lastPageHostWidth = width;
+                CenterPage();
+            };
+            body.Controls.Add(pageHost);
             body.Resize += delegate { CenterPage(); };
             Controls.Add(body);
             Theme.EnableDarkScrollbars(body);
 
             var eyebrow = MakeLabel("YOUTUBE VIDEO & PLAYLIST DOWNLOADER", Theme.EyebrowFont, true, Accent);
             eyebrow.Margin = new Padding(0, Theme.Space12, 0, Theme.Space8);
-            AddPage(eyebrow, Theme.HeaderEyebrowHeight);
+            AddPage(eyebrow, Theme.HeaderEyebrowHeight, new Padding(0, Theme.Space12, 0, Theme.Space8));
             var heading = MakeLabel("Download what you love.", Theme.TitleFont, true, Cream);
             heading.AutoSize = false;
             heading.TextAlign = ContentAlignment.MiddleLeft;
             heading.Padding = new Padding(0, Theme.Space4, 0, 0);
-            heading.Margin = new Padding(0, 0, 0, Theme.HeadingBottomGap);
-            AddPage(heading, Theme.MainTitleHeight);
+            AddPage(heading, Theme.MainTitleHeight, new Padding(0, 0, 0, Theme.HeadingBottomGap));
             var intro = MakeLabel("Save videos and playlists in your preferred format, with downloads organized right on this PC.", Theme.BodyFont, false, Muted);
             AddPage(intro, Theme.MainSubtitleHeight);
 
@@ -270,6 +284,7 @@ namespace YTDownloader
             analyzeButton = MakeButton("Analyze link", true);
             analyzeButton.Dock = DockStyle.Fill;
             analyzeButton.Height = Theme.InputHeight;
+            analyzeButton.MaximumSize = new Size(0, Theme.InputHeight);
             analyzeButton.Margin = Padding.Empty;
             analyzeButton.TabIndex = 1;
             analyzeButton.Click += async delegate { await Analyze(); };
@@ -349,10 +364,25 @@ namespace YTDownloader
                 BackColor = Soft,
                 Visible = false,
                 BorderStyle = BorderStyle.None,
+                AccessibleName = "Video thumbnail",
                 Tag = "field"
             };
             ApplyRoundedCorners(videoThumbnail, Theme.ControlRadius);
+            videoThumbnail.SizeChanged += delegate { ApplyRoundedCorners(videoThumbnail, Theme.ControlRadius); };
             thumbnailFrame.Controls.Add(videoThumbnail);
+            thumbnailPlaceholder = new Label
+            {
+                Dock = DockStyle.Fill,
+                Text = "Thumbnail unavailable",
+                TextAlign = ContentAlignment.MiddleCenter,
+                Font = Theme.CreateFont(Theme.CaptionFont, FontStyle.Regular),
+                ForeColor = Muted,
+                BackColor = Soft,
+                AccessibleName = "Video thumbnail status",
+                AccessibleDescription = "The video thumbnail is loading.",
+                Tag = "muted"
+            };
+            thumbnailFrame.Controls.Add(thumbnailPlaceholder);
             resultHeader.Controls.Add(thumbnailFrame, 0, 0);
             resultHeader.Controls.Add(new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent }, 1, 0);
             var titleStack = new TableLayoutPanel
@@ -463,6 +493,7 @@ namespace YTDownloader
             folderInputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.BrowseButtonWidth));
             var browse = MakeButton("Browse", false);
             browse.Dock = DockStyle.Fill;
+            browse.MaximumSize = new Size(Theme.BrowseButtonWidth, Theme.BrowseHeight);
             browse.AccessibleName = "Browse for download folder";
             browse.Click += delegate { BrowseForFolder(outputFolder); };
             folderInputRow.Controls.Add(outputFolder, 0, 0);
@@ -535,7 +566,7 @@ namespace YTDownloader
                 catch (Exception ex) { SetError(ex.Message); }
             };
             queueHead.Controls.Add(clearJobs, 1, 0);
-            AddPage(queueHead, 0);
+            AddPage(queueHead, Theme.ControlHeight, new Padding(0, Theme.Space24, 0, Theme.Space8));
             jobsPanel = new FlowLayoutPanel
             {
                 FlowDirection = FlowDirection.TopDown,
@@ -554,20 +585,20 @@ namespace YTDownloader
                 if (jobsPanel.Controls.Contains(emptyJobsState)) emptyJobsState.Width = width;
                 foreach (Control item in jobsPanel.Controls)
                 {
-                    if (!Object.ReferenceEquals(item, emptyJobsState)) item.Width = width;
+                    if (!Object.ReferenceEquals(item, emptyJobsState)) ResizeJobCard(item, width);
                 }
             };
-            AddPage(jobsPanel, Theme.DownloadsPanelHeight);
+            AddPage(jobsPanel, Theme.DownloadsPanelHeight, new Padding(0, 0, 0, Theme.Space8));
             Theme.EnableDarkScrollbars(jobsPanel);
 
             note = MakeLabel("Only download content you own or have permission to download, and follow applicable laws and YouTube's Terms of Service. This app does not bypass DRM, logins, or paywalls.", Theme.CaptionFont, false, Muted);
             note.MaximumSize = new Size(Theme.ContentMaxWidth, Theme.DisclaimerMaxHeight);
             note.Margin = new Padding(0, Theme.Space24, 0, Theme.Space24);
-            AddPage(note, Theme.DisclaimerHeight);
+            AddPage(note, 0, new Padding(0, Theme.Space24, 0, Theme.Space24));
 
             setupTimer = new System.Windows.Forms.Timer { Interval = 700 };
             setupTimer.Tick += async delegate { await RefreshSetup(); };
-            jobsTimer = new System.Windows.Forms.Timer { Interval = 900 };
+            jobsTimer = new System.Windows.Forms.Timer { Interval = 250 };
             jobsTimer.Tick += async delegate { await RefreshJobs(); };
             Shown += MainFormShown;
             FormClosing += MainFormClosing;
@@ -624,7 +655,7 @@ namespace YTDownloader
             return process;
         }
 
-        private void AddPage(Control control, int height)
+        private void AddPage(Control control, int height, Padding? margin = null)
         {
             control.Width = Theme.ContentMaxWidth;
             if (height > 0)
@@ -633,12 +664,13 @@ namespace YTDownloader
                 control.Height = height;
                 control.MinimumSize = new Size(control.MinimumSize.Width, height);
             }
-            control.Margin = new Padding(0, 0, 0, Theme.CardGap);
-            control.Dock = DockStyle.Fill;
-            var row = page.RowCount++;
-            page.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            page.Controls.Add(control, 0, row);
-            page.PerformLayout();
+            control.Margin = margin ?? new Padding(0, 0, 0, Theme.CardGap);
+            control.Dock = DockStyle.None;
+            page.Controls.Add(control);
+            control.SizeChanged += PageChildLayoutChanged;
+            control.VisibleChanged += PageChildLayoutChanged;
+            control.MarginChanged += PageChildLayoutChanged;
+            LayoutPage();
         }
 
         private static Control CreateEmptyJobsState()
@@ -668,10 +700,12 @@ namespace YTDownloader
 
         private void CenterPage()
         {
-            var availableWidth = Math.Max(1, body.ClientSize.Width - body.Padding.Horizontal);
+            if (page == null || pageHost == null || body == null || updatingPageLayout) return;
+            updatingPageLayout = true;
+            page.SuspendLayout();
+            var availableWidth = Math.Max(1, pageHost.ClientSize.Width);
             var width = Math.Min(Theme.ContentMaxWidth, availableWidth);
             var sideMargin = Math.Max(0, (availableWidth - width) / 2);
-            page.Margin = new Padding(sideMargin, 0, sideMargin, 0);
             page.MinimumSize = new Size(width, 0);
             page.MaximumSize = new Size(width, 0);
             page.Width = width;
@@ -681,8 +715,45 @@ namespace YTDownloader
                 control.MinimumSize = new Size(width, control.MinimumSize.Height);
                 control.Width = width;
             }
-            page.PerformLayout();
-            body.AutoScrollMinSize = new Size(0, page.Height);
+            page.Location = new Point(sideMargin, 0);
+            page.ResumeLayout(true);
+            updatingPageLayout = false;
+            LayoutPage();
+        }
+
+        private void PageChildLayoutChanged(object sender, EventArgs e)
+        {
+            if (!updatingPageLayout) LayoutPage();
+        }
+
+        private void LayoutPage()
+        {
+            if (page == null || pageHost == null || body == null || updatingPageLayout) return;
+            updatingPageLayout = true;
+            page.SuspendLayout();
+            var width = Math.Max(1, page.ClientSize.Width);
+            var top = 0;
+            foreach (Control control in page.Controls)
+            {
+                if (!control.Visible) continue;
+                control.MaximumSize = new Size(width, 0);
+                control.MinimumSize = new Size(width, control.MinimumSize.Height);
+                control.Width = width;
+                control.PerformLayout();
+                if (control.AutoSize)
+                {
+                    var preferredSize = control.GetPreferredSize(new Size(width, 0));
+                    if (preferredSize.Height > 0) control.Height = preferredSize.Height;
+                }
+                var margin = control.Margin;
+                control.Location = new Point(margin.Left, top + margin.Top);
+                top += margin.Vertical + Math.Max(control.Height, control.MinimumSize.Height);
+            }
+            page.Height = Math.Max(1, top);
+            page.ResumeLayout(true);
+            pageHost.Height = page.Height;
+            body.AutoScrollMinSize = new Size(0, pageHost.Height);
+            updatingPageLayout = false;
         }
 
         private int JobsContentWidth()
@@ -693,14 +764,39 @@ namespace YTDownloader
         private void FitFormatColumns()
         {
             if (formats == null || formats.Columns.Count < 4) return;
-            var listWidth = Math.Max(
-                Theme.QualityColumnWidth + Theme.ContainerColumnWidth + Theme.SizeColumnWidth + Theme.QualityDetailsMinWidth,
-                formats.ClientSize.Width);
-            formats.Columns[0].Width = Theme.QualityColumnWidth;
-            formats.Columns[2].Width = Theme.ContainerColumnWidth;
-            formats.Columns[3].Width = Theme.SizeColumnWidth;
-            formats.Columns[1].Width = Math.Max(Theme.QualityDetailsMinWidth,
-                listWidth - Theme.QualityColumnWidth - Theme.ContainerColumnWidth - Theme.SizeColumnWidth);
+            var availableWidth = Math.Max(1, formats.ClientSize.Width);
+            if (formats.Items.Count * Theme.QualityRowHeight > formats.ClientSize.Height)
+                availableWidth = Math.Max(1, availableWidth - SystemInformation.VerticalScrollBarWidth);
+
+            var preferredFixedWidth = Theme.QualityColumnWidth +
+                Theme.ContainerColumnWidth + Theme.SizeColumnWidth;
+            var detailsWidth = Math.Min(Theme.QualityDetailsMinWidth,
+                Math.Max(1, availableWidth / 3));
+            var qualityWidth = Theme.QualityColumnWidth;
+            var containerWidth = Theme.ContainerColumnWidth;
+            var sizeWidth = Theme.SizeColumnWidth;
+            if (availableWidth >= preferredFixedWidth + Theme.QualityDetailsMinWidth)
+            {
+                detailsWidth = availableWidth - preferredFixedWidth;
+            }
+            else if (availableWidth >= preferredFixedWidth)
+            {
+                detailsWidth = availableWidth - preferredFixedWidth;
+            }
+            else
+            {
+                detailsWidth = Math.Min(Theme.QualityDetailsMinWidth,
+                    Math.Max(1, availableWidth / 3));
+                var fixedWidth = Math.Max(3, availableWidth - detailsWidth);
+                var scale = fixedWidth / (double)preferredFixedWidth;
+                qualityWidth = Math.Max(1, (int)Math.Floor(Theme.QualityColumnWidth * scale));
+                containerWidth = Math.Max(1, (int)Math.Floor(Theme.ContainerColumnWidth * scale));
+                sizeWidth = Math.Max(1, fixedWidth - qualityWidth - containerWidth);
+            }
+            formats.Columns[0].Width = qualityWidth;
+            formats.Columns[1].Width = detailsWidth;
+            formats.Columns[2].Width = containerWidth;
+            formats.Columns[3].Width = sizeWidth;
         }
 
         private static Label MakeLabel(string text, float size, bool bold, Color color)
@@ -763,7 +859,12 @@ namespace YTDownloader
 
         private static ModernTextBox MakeTextBox()
         {
-            return new ModernTextBox { BackColor = Theme.SurfaceInput, ForeColor = Theme.Text };
+            return new ModernTextBox
+            {
+                BackColor = Theme.SurfaceInput,
+                ForeColor = Theme.Text,
+                Height = Theme.ControlHeight
+            };
         }
 
         private static void ApplyRoundedCorners(Control control, int radius)
@@ -832,25 +933,76 @@ namespace YTDownloader
 
         private async Task LoadThumbnail(string url)
         {
-            videoThumbnail.Visible = false;
-            if (String.IsNullOrWhiteSpace(url)) return;
-            try
+            if (videoThumbnail.Image != null)
             {
-                var bytes = await Task.Run(delegate
-                {
-                    using (var client = new WebClient()) return client.DownloadData(url);
-                });
-                using (var stream = new MemoryStream(bytes))
-                using (var downloaded = Image.FromStream(stream))
-                {
-                    if (videoThumbnail.Image != null) videoThumbnail.Image.Dispose();
-                    videoThumbnail.Image = new Bitmap(downloaded);
-                    videoThumbnail.Visible = true;
-                }
+                videoThumbnail.Image.Dispose();
+                videoThumbnail.Image = null;
             }
-            catch
+            videoThumbnail.Visible = false;
+            thumbnailPlaceholder.Text = "Loading preview...";
+            thumbnailPlaceholder.AccessibleDescription = "The video thumbnail is loading.";
+            thumbnailPlaceholder.Visible = true;
+
+            var candidates = new List<string>();
+            Uri thumbnailUri;
+            if (Uri.TryCreate(url, UriKind.Absolute, out thumbnailUri) &&
+                (thumbnailUri.Scheme == Uri.UriSchemeHttp || thumbnailUri.Scheme == Uri.UriSchemeHttps))
+                candidates.Add(thumbnailUri.AbsoluteUri);
+            var videoId = GetString(videoInfo, "id");
+            if (!String.IsNullOrWhiteSpace(videoId))
             {
-                videoThumbnail.Visible = false;
+                var fallback = "https://i.ytimg.com/vi/" + Uri.EscapeDataString(videoId) + "/hqdefault.jpg";
+                if (!candidates.Contains(fallback)) candidates.Add(fallback);
+            }
+
+            Exception lastError = null;
+            foreach (var candidate in candidates)
+            {
+                try
+                {
+                    var image = await Task.Run(delegate
+                    {
+                        return DownloadThumbnail(candidate);
+                    });
+                    if (closing)
+                    {
+                        image.Dispose();
+                        return;
+                    }
+                    videoThumbnail.Image = image;
+                    videoThumbnail.Visible = true;
+                    videoThumbnail.BringToFront();
+                    videoThumbnail.Invalidate();
+                    thumbnailPlaceholder.Visible = false;
+                    return;
+                }
+                catch (WebException ex) { lastError = ex; }
+                catch (IOException ex) { lastError = ex; }
+                catch (ArgumentException ex) { lastError = ex; }
+            }
+            thumbnailPlaceholder.Text = "Thumbnail unavailable";
+            thumbnailPlaceholder.AccessibleDescription = lastError == null
+                ? "No valid thumbnail URL was supplied."
+                : "Thumbnail could not be loaded: " + lastError.Message;
+        }
+
+        private static Image DownloadThumbnail(string url)
+        {
+            var request = (HttpWebRequest)WebRequest.Create(url);
+            request.Timeout = 10000;
+            request.ReadWriteTimeout = 10000;
+            request.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36";
+            using (var response = (HttpWebResponse)request.GetResponse())
+            using (var responseStream = response.GetResponseStream())
+            using (var buffer = new MemoryStream())
+            {
+                if (responseStream == null) throw new IOException("The thumbnail response was empty.");
+                if (!response.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("The thumbnail response was not an image.");
+                responseStream.CopyTo(buffer);
+                buffer.Position = 0;
+                using (var downloaded = Image.FromStream(buffer))
+                    return new Bitmap(downloaded);
             }
         }
 
@@ -1112,6 +1264,7 @@ namespace YTDownloader
         private void PopulateFormats()
         {
             formats.Items.Clear();
+            FitFormatColumns();
             downloadButton.Enabled = false;
             if (videoInfo == null) return;
             var all = AsDictionary(GetValue(videoInfo, "formats"));
@@ -1128,6 +1281,7 @@ namespace YTDownloader
                 item.Tag = row;
                 formats.Items.Add(item);
             }
+            FitFormatColumns();
             if (formats.Items.Count == 0) return;
             var preferred = GetString(settings, "quality", "highest");
             var selected = 0;
@@ -1257,8 +1411,7 @@ namespace YTDownloader
         {
             var status = GetString(job, "status");
             var card = MakeCard(0);
-            card.AutoSize = true;
-            card.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            card.AutoSize = false;
             card.Width = jobsPanel.ClientSize.Width > 0 ? JobsContentWidth() : page.Width;
             card.Margin = new Padding(0, 0, 0, Theme.Space8);
             var layout = new TableLayoutPanel
@@ -1285,14 +1438,15 @@ namespace YTDownloader
             layout.Controls.Add(detail, 0, layout.RowCount - 1);
             layout.RowCount++;
             var active = status == "starting" || status == "downloading" || status == "merging";
-            if (active)
+            if (active || status == "done")
             {
                 var progress = new ModernProgressBar { Dock = DockStyle.Top, Height = Theme.ProgressHeight, Maximum = 100 };
-                progress.Value = status == "starting" || status == "merging" ? 0 : Math.Max(0, Math.Min(100, (int)GetNumber(job, "percent")));
+                progress.Value = status == "done" ? 100 :
+                    status == "starting" ? 0 : Math.Max(0, Math.Min(100, (int)GetNumber(job, "percent")));
                 progress.Margin = new Padding(0, 0, 0, Theme.Space8);
                 layout.Controls.Add(progress, 0, layout.RowCount - 1);
                 layout.RowCount++;
-                var stats = MakeLabel(GetJobProgress(job), Theme.CaptionFont, false, Muted);
+                var stats = MakeLabel(status == "done" ? "Download complete · 100%" : GetJobProgress(job), Theme.CaptionFont, false, Muted);
                 stats.Dock = DockStyle.Top;
                 stats.Margin = new Padding(0, 0, 0, Theme.Space8);
                 layout.Controls.Add(stats, 0, layout.RowCount - 1);
@@ -1338,14 +1492,35 @@ namespace YTDownloader
             if (!active && status != "queued") AddJobAction(actions, "Remove", "remove", job);
             layout.Controls.Add(actions, 0, layout.RowCount - 1);
             card.Controls.Add(layout);
+            ResizeJobCard(card, card.Width);
             return card;
+        }
+
+        private static void ResizeJobCard(Control control, int width)
+        {
+            var card = control as RoundedPanel;
+            if (card == null) return;
+            card.Width = Math.Max(1, width);
+            if (card.Controls.Count == 0) return;
+            var layout = card.Controls[0] as TableLayoutPanel;
+            if (layout == null) return;
+            var contentWidth = Math.Max(1, card.ClientSize.Width);
+            layout.MinimumSize = new Size(contentWidth, layout.MinimumSize.Height);
+            layout.MaximumSize = new Size(contentWidth, 0);
+            layout.Width = contentWidth;
+            layout.PerformLayout();
+            var preferredSize = layout.GetPreferredSize(new Size(contentWidth, 0));
+            card.Height = Math.Max(Theme.ControlHeight, preferredSize.Height + card.Padding.Vertical);
         }
 
         private void AddJobAction(FlowLayoutPanel panel, string title, string action, Dictionary<string, object> job)
         {
             var glyph = action == "cancel" ? "×" : action == "retry" ? "↻" :
                 action == "open" ? "↗" : action == "reveal" ? "▣" : "−";
-            var button = MakeIconButton(glyph);
+            var width = action == "reveal" ? 120 : action == "open" ? 112 :
+                action == "remove" ? 100 : action == "cancel" ? 96 : 88;
+            var button = MakeButton(glyph + "  " + title, false);
+            button.Size = new Size(width, Theme.JobActionHeight);
             button.AccessibleName = title;
             button.AccessibleDescription = title;
             jobActionToolTip.SetToolTip(button, title);
@@ -1850,7 +2025,9 @@ namespace YTDownloader
                 var row = grid.RowCount;
                 grid.RowCount++;
                 var minimumHeight = rowHeight > 0 ? rowHeight : Theme.SettingsRowHeight;
-                grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                grid.RowStyles.Add(rowHeight > 0
+                    ? new RowStyle(SizeType.Absolute, rowHeight)
+                    : new RowStyle(SizeType.AutoSize));
                 var label = new Label
                 {
                     Text = title,
@@ -1885,6 +2062,9 @@ namespace YTDownloader
                     var row = new TableLayoutPanel
                     {
                         Dock = DockStyle.Fill,
+                        Height = Theme.ControlHeight,
+                        MinimumSize = new Size(0, Theme.ControlHeight),
+                        MaximumSize = new Size(0, Theme.ControlHeight),
                         ColumnCount = 3,
                         RowCount = 1,
                         Margin = Padding.Empty,
@@ -1899,10 +2079,11 @@ namespace YTDownloader
                     browse.Dock = DockStyle.Fill;
                     browse.Margin = Padding.Empty;
                     browse.MinimumSize = new Size(Theme.BrowseButtonWidth, Theme.BrowseHeight);
+                    browse.MaximumSize = new Size(Theme.BrowseButtonWidth, Theme.BrowseHeight);
                     browse.AccessibleName = key == "outdir" ? "Browse for default download folder" : "Browse for temporary folder";
                     browse.Click += delegate { owner.BrowseForFolder(box); };
                     row.Controls.Add(browse, 2, 0);
-                    AddRow(grid, title, row, key, box);
+                    AddRow(grid, title, row, key, box, Theme.SettingsRowHeight);
                 }
                 else if (key == "template")
                 {
@@ -2129,10 +2310,12 @@ namespace YTDownloader
                 e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
             TextRenderer.DrawText(e.Graphics, e.Header.Text,
                 Theme.CreateFont(Theme.CaptionFont, FontStyle.Bold),
-                Rectangle.Inflate(e.Bounds, -Theme.Space12, 0), Theme.TextMuted,
+                Rectangle.Inflate(e.Bounds,
+                    e.Header.Text == "Container" || e.Header.Text == "Size" ? -Theme.Space4 : -Theme.Space12,
+                    0), Theme.TextMuted,
                 TextFormatFlags.VerticalCenter |
                 (e.Header.Text == "Size" ? TextFormatFlags.Right : TextFormatFlags.Left) |
-                TextFormatFlags.EndEllipsis);
+                TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
         }
 
         private void DrawRow(object sender, DrawListViewItemEventArgs e)
@@ -2164,8 +2347,9 @@ namespace YTDownloader
 
         private void DrawSubItemHandler(object sender, DrawListViewSubItemEventArgs e)
         {
-            var bounds = Rectangle.Inflate(e.Bounds, -Theme.Space12, 0);
-            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis;
+            var horizontalPadding = e.ColumnIndex == 1 ? Theme.Space12 : Theme.Space4;
+            var bounds = Rectangle.Inflate(e.Bounds, -horizontalPadding, 0);
+            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding;
             if (e.ColumnIndex == 3)
             {
                 TextRenderer.DrawText(e.Graphics, e.SubItem.Text, Font, bounds,

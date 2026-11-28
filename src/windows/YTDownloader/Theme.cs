@@ -14,8 +14,8 @@ namespace YTDownloader
         internal const int Space16 = 16;
         internal const int Space24 = 24;
         internal const int Space32 = 32;
-        internal const int CardPadding = 20;
-        internal const int CardGap = 16;
+        internal const int CardPadding = 24;
+        internal const int CardGap = 24;
         internal const int CardRadius = 10;
         internal const int ControlRadius = 8;
         internal const int BorderWidth = 1;
@@ -91,7 +91,7 @@ namespace YTDownloader
         internal const int QualityHeaderHeight = 36;
         internal const int QualityListHeight = QualityHeaderHeight + QualityRowHeight * QualityVisibleRows;
         internal const int QualityDetailsMinWidth = 180;
-        internal const int TrailingButtonWidth = 72;
+        internal const int TrailingButtonWidth = 88;
         internal const int ProgressAnimationInterval = 30;
         internal const int SpinnerSize = 18;
         internal const int SpinnerStep = 12;
