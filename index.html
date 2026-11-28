@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071019">
+  <meta name="description" content="A free, open-source Windows app for saving videos and playlists with a simple, friendly interface.">
+  <title>YT Downloader - A little space for your downloads</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%230b1d29'/%3E%3Cpath d='M18 18h28v8H36v22h-9V26h-9z' fill='%2368e2ff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="#" aria-label="YT Downloader home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none"><path d="M8 8h16v5h-5v12h-6V13H8V8Z" fill="currentColor"/><path d="M23 20v5m0 0-3-3m3 3 3-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span>YT <b>Downloader</b></span>
+    </a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <a href="#features">Features</a>
+      <a href="#getting-started">Getting started</a>
+      <a href="#open-source">Open source</a>
+    </nav>
+    <a class="header-cta release-link" data-release-link href="#download">Get the app <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <main id="main">
+    <section class="hero section-wrap">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="status-dot"></span> FREE &middot; OPEN SOURCE &middot; WINDOWS</div>
+        <h1>A little space<br>for your <span>downloads.</span></h1>
+        <p class="hero-description">A friendly desktop app for saving videos and playlists. Choose your format, pick a folder, and let it get to work.</p>
+        <div class="hero-actions" id="download">
+          <a class="button button-primary download-link" data-download-link href="#download" aria-describedby="download-note">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Download for Windows
+          </a>
+          <a class="button button-quiet release-link" data-release-link href="#download">View releases <span aria-hidden="true">↗</span></a>
+        </div>
+        <p class="download-note" id="download-note" role="status">Windows 10/11 &middot; x64 &middot; Internet needed for first-time setup</p>
+        <p class="config-note" id="config-note" hidden>Set your GitHub repository in <code>site.js</code> to activate the download button.</p>
+      </div>
+      <div class="hero-art" aria-label="Preview of the YT Downloader app">
+        <div class="orbit orbit-one"></div>
+        <div class="orbit orbit-two"></div>
+        <div class="spark spark-one"></div>
+        <div class="spark spark-two"></div>
+        <div class="app-window">
+          <div class="window-bar">
+            <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+            <span>YT Downloader</span>
+            <span class="window-menu" aria-hidden="true">•••</span>
+          </div>
+          <div class="window-content">
+            <p class="window-kicker">YOUR LITTLE DOWNLOAD STUDIO</p>
+            <h2>Let's get your next<br>download ready.</h2>
+            <div class="input-preview">
+              <span class="link-icon" aria-hidden="true">↗</span>
+              <span>Paste a video or playlist link...</span>
+              <span class="paste-chip">Paste</span>
+            </div>
+            <div class="format-row">
+              <span class="format-label">FORMAT</span>
+              <span class="format-pill active">Video</span>
+              <span class="format-pill">Audio</span>
+              <span class="format-pill">Playlist</span>
+            </div>
+            <div class="preview-download">
+              <span class="play-icon" aria-hidden="true">▶</span>
+              <span class="preview-lines"><b>Your next video</b><small>Ready when you are</small></span>
+              <span class="preview-arrow" aria-hidden="true">↓</span>
+            </div>
+          </div>
+        </div>
+        <div class="floating-note"><span class="note-check">✓</span> Tools set up automatically</div>
+      </div>
+    </section>
+
+    <section class="trust-strip section-wrap" aria-label="App highlights">
+      <div><span class="trust-icon">✦</span><span>Simple, focused interface</span></div>
+      <div><span class="trust-icon">⌂</span><span>Files stay on your PC</span></div>
+      <div><span class="trust-icon">♡</span><span>Free and open source</span></div>
+    </section>
+
+    <section class="features section-wrap" id="features">
+      <div class="section-heading">
+        <p class="eyebrow">MADE FOR THE WAY YOU WATCH</p>
+        <h2>Everything you need.<br><span>Nothing in the way.</span></h2>
+        <p>A clean workflow for saving videos and playlists for offline use.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <span class="feature-icon icon-cyan" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>
+          </span>
+          <h3>Pick your format</h3>
+          <p>Save video, audio, or a playlist. Choose quality and where each download goes.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-icon icon-violet" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
+          </span>
+          <h3>See what's happening</h3>
+          <p>Follow progress, manage your queue, and retry or cancel when you need to.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-icon icon-blue" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 2.8 7.7 7 10 4.2-2.3 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+          </span>
+          <h3>Your computer, your files</h3>
+          <p>The app runs on your PC. Your settings and downloaded files are stored locally.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="getting-started section-wrap" id="getting-started">
+      <div class="steps-intro">
+        <p class="eyebrow">UP AND RUNNING IN A MINUTE</p>
+        <h2>Easy to install.<br><span>Easy to use.</span></h2>
+        <p>No Python setup or command line needed. The installer and app take care of the rest.</p>
+        <a class="text-link download-link" data-download-link href="#download">Get the Windows installer <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="steps-list">
+        <article class="step">
+          <span class="step-number">01</span>
+          <div><h3>Install the app</h3><p>Download and run the Windows setup file. Choose whether to add a desktop shortcut.</p></div>
+        </article>
+        <article class="step">
+          <span class="step-number">02</span>
+          <div><h3>Let it get ready</h3><p>On first launch, the app downloads its required tools and shows setup progress. Internet is needed once for this step.</p></div>
+        </article>
+        <article class="step">
+          <span class="step-number">03</span>
+          <div><h3>Paste a link and go</h3><p>Choose video, audio, or playlist, set your options, and start your download.</p></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="open-source section-wrap" id="open-source">
+      <div class="open-source-card">
+        <div class="open-source-copy">
+          <p class="eyebrow">BUILT IN THE OPEN</p>
+          <h2>Free to use.<br><span>Open to improve.</span></h2>
+          <p>YT Downloader is an open-source project. Explore the code, report an issue, or help make the app better.</p>
+          <a class="button button-outline github-link" data-github-link href="#open-source">Explore the project <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="open-source-art" aria-hidden="true">
+          <div class="code-card"><span class="code-pink">git</span> <span class="code-cyan">clone</span><br><span class="code-muted">your-next-good-idea</span></div>
+          <div class="code-orbit"></div>
+          <div class="code-star">✳</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="final-cta section-wrap">
+      <div class="cta-glow"></div>
+      <p class="eyebrow">YOUR DOWNLOAD STUDIO IS READY</p>
+      <h2>Make room for<br><span>what you love.</span></h2>
+      <a class="button button-primary download-link" data-download-link href="#download">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Download for Windows
+      </a>
+      <p class="download-note">Free &middot; Windows 10/11 &middot; x64</p>
+    </section>
+  </main>
+
+  <footer class="site-footer section-wrap">
+    <a class="brand footer-brand" href="#" aria-label="YT Downloader home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none"><path d="M8 8h16v5h-5v12h-6V13H8V8Z" fill="currentColor"/><path d="M23 20v5m0 0-3-3m3 3 3-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span>YT <b>Downloader</b></span>
+    </a>
+    <p>Made for your desktop, shared with everyone.</p>
+    <div class="footer-links">
+      <a class="github-link" data-github-link href="#open-source">GitHub</a>
+      <a href="LICENSE">MIT License</a>
+      <a href="THIRD_PARTY_NOTICES.md">Third-party notices</a>
+    </div>
+    <p class="footer-disclaimer">Only download content you own or have permission to save. Follow applicable laws and the platform's terms.</p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,9 @@
+FFmpeg is built from the LGPL configuration published by BtbN/FFmpeg-Builds.
+
+Build project and source:
+https://github.com/BtbN/FFmpeg-Builds
+https://github.com/FFmpeg/FFmpeg
+
+The release installer contains the corresponding LGPL license text in
+COPYING.LGPLv2.1. Consult the BtbN build project for build scripts and the
+exact FFmpeg revision used by a release.
