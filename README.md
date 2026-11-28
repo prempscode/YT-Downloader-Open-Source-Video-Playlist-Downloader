@@ -55,14 +55,14 @@ Push a version tag such as `v1.0.0`. GitHub Actions runs the tests, builds the i
 
 ## Publish the website with GitHub Pages
 
-The static website is in the repository root: `index.html`, `styles.css`, and `site.js`. To publish it:
+The repository root contains a separate Fernhollow concept landing page in `index.html`, `styles.css`, `site.js`, and `valley.js`. It is independent of the YT Downloader app and its releases. To publish the site:
 
 1. Push the project to a GitHub repository.
 2. Open **Settings → Pages** for that repository.
 3. Under **Build and deployment**, choose **Deploy from a branch**, select the default branch and `/(root)`, then save.
-4. Wait for GitHub Pages to publish the site. Its download button links to the latest GitHub Release.
+4. Wait for GitHub Pages to publish the site.
 
-For a project Pages address such as `https://OWNER.github.io/REPOSITORY/`, the download link is detected automatically. For a custom domain or user site, edit `configuredRepository` in `site.js` to `"OWNER/REPOSITORY"` first. No web server, backend, or separate hosting service is needed.
+No web server, backend, or separate hosting service is needed. Add a public email address to `contactEmail` in `site.js` to enable the contact link. The Fernhollow valley is an original canvas illustration and does not use Gladeye's engine or assets. Google Fonts are loaded from Google Fonts; system fallbacks are used if the fonts are unavailable.
 
 ## Open source and third-party tools
 
