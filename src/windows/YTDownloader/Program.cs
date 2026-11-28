@@ -37,44 +37,47 @@ namespace YTDownloader
 
     internal sealed class MainForm : Form
     {
-        private static readonly Color Ink = AppTheme.Background;
-        private static readonly Color PanelColor = AppTheme.Surface;
-        private static readonly Color Soft = AppTheme.Field;
-        private static readonly Color Blue = AppTheme.Primary;
-        private static readonly Color Accent = AppTheme.PrimaryHover;
-        private static readonly Color Cream = AppTheme.Text;
-        private static readonly Color Muted = AppTheme.Muted;
+        private static Color Ink { get { return Theme.Background; } }
+        private static Color PanelColor { get { return Theme.Surface; } }
+        private static Color Soft { get { return Theme.SurfaceInput; } }
+        private static Color Blue { get { return Theme.Accent; } }
+        private static Color Accent { get { return Theme.Accent; } }
+        private static Color Cream { get { return Theme.Text; } }
+        private static Color Muted { get { return Theme.TextMuted; } }
         private readonly JavaScriptSerializer json = new JavaScriptSerializer();
         private readonly Process backend;
         private readonly string apiRoot;
         private readonly string token;
         private readonly Panel body;
         private readonly FlowLayoutPanel page;
-        private readonly Panel setupCard;
+        private readonly RoundedPanel setupCard;
         private readonly Label setupMessage;
         private readonly Label setupDetail;
-        private readonly ProgressBar setupProgress;
+        private readonly ModernProgressBar setupProgress;
         private readonly Button retrySetup;
-        private readonly TextBox urlBox;
-        private readonly Button analyzeButton;
+        private readonly ModernTextBox urlBox;
+        private readonly ModernButton analyzeButton;
         private readonly Label analysisStatus;
-        private readonly ProgressBar analysisProgress;
+        private readonly StatusIndicator statusDot;
+        private readonly FlowLayoutPanel analysisStatusRow;
+        private readonly ModernProgressBar analysisProgress;
         private readonly Label errorLabel;
-        private readonly Panel resultCard;
+        private readonly RoundedPanel resultCard;
         private readonly Label videoTitle;
         private readonly Label videoMeta;
-        private readonly Button combinedTab;
-        private readonly Button videoTab;
-        private readonly Button audioTab;
+        private readonly ModernButton combinedTab;
+        private readonly ModernButton videoTab;
+        private readonly ModernButton audioTab;
         private readonly ListView formats;
-        private readonly TextBox outputFolder;
-        private readonly CheckBox playlistNumbering;
-        private readonly Button downloadButton;
+        private readonly ModernTextBox outputFolder;
+        private readonly ModernCheckBox playlistNumbering;
+        private readonly ModernButton downloadButton;
         private readonly FlowLayoutPanel jobsPanel;
-        private readonly Button clearJobs;
-        private readonly Label emptyJobsState;
+        private readonly ModernButton clearJobs;
+        private readonly Control emptyJobsState;
         private readonly PictureBox videoThumbnail;
-        private readonly Button pasteButton;
+        private readonly ModernButton pasteButton;
+        private readonly ToolTip jobActionToolTip = new ToolTip();
         private readonly Label note;
         private readonly System.Windows.Forms.Timer setupTimer;
         private readonly System.Windows.Forms.Timer jobsTimer;
@@ -96,12 +99,13 @@ namespace YTDownloader
         public MainForm()
         {
             Text = "YT Downloader";
-            EnableDarkTitleBar(this);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            Theme.EnableDarkTitleBar(this);
             Icon = LoadIcon();
             StartPosition = FormStartPosition.CenterScreen;
-            MinimumSize = new Size(900, 600);
-            ClientSize = new Size(1080, 860);
-            Font = new Font("Segoe UI", 9.5f);
+            MinimumSize = new Size(Theme.MainMinWidth, Theme.MainMinHeight);
+            ClientSize = new Size(Theme.MainWindowWidth, Theme.MainWindowHeight);
+            Font = Theme.CreateFont(Theme.BodyFont, FontStyle.Regular);
             Padding = new Padding(0);
             BackColor = Ink;
             ForeColor = Cream;
@@ -111,19 +115,26 @@ namespace YTDownloader
             apiRoot = "http://127.0.0.1:" + port;
             backend = StartBackend(port, token);
 
-            var header = new Panel { Dock = DockStyle.Top, Height = 64, Padding = new Padding(24, 8, 24, 8), BackColor = Ink };
+            var header = new Panel { Dock = DockStyle.Top, Height = Theme.HeaderHeight, Padding = new Padding(Theme.Space24, Theme.Space8, Theme.Space24, Theme.Space8), BackColor = Ink };
             header.Tag = "background";
-            var logo = MakeLabel("↓  YT Downloader", 18, true, Cream);
+            var logo = MakeLabel("↓  YT Downloader", Theme.LogoFont, true, Cream);
             logo.Dock = DockStyle.Left;
             header.Controls.Add(logo);
             var settingsButton = MakeButton("⚙  Settings", false);
             settingsButton.Dock = DockStyle.Right;
-            settingsButton.Width = 132;
+            settingsButton.Width = Theme.SettingsButtonWidth;
             settingsButton.Click += delegate { OpenSettings(); };
             header.Controls.Add(settingsButton);
             Controls.Add(header);
 
-            body = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Ink, Padding = new Padding(24, 16, 24, 32) };
+            body = new Panel
+            {
+                Dock = DockStyle.Fill,
+                AutoScroll = true,
+                BackColor = Ink,
+                Padding = new Padding(Theme.Space32, Theme.Space24,
+                    Theme.Space32 + SystemInformation.VerticalScrollBarWidth, Theme.Space24)
+            };
             body.Tag = "background";
             page = new FlowLayoutPanel
             {
@@ -131,8 +142,8 @@ namespace YTDownloader
                 WrapContents = false,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Width = 900,
-                Location = new Point(0, 12),
+                Width = Theme.ContentMaxWidth,
+                Location = Point.Empty,
                 BackColor = Ink,
                 Margin = Padding.Empty,
                 Tag = "background"
@@ -140,31 +151,45 @@ namespace YTDownloader
             body.Controls.Add(page);
             body.Resize += delegate { CenterPage(); };
             Controls.Add(body);
+            Theme.EnableDarkScrollbars(body);
 
-            var eyebrow = MakeLabel("YOUTUBE VIDEO & PLAYLIST DOWNLOADER", 10, true, Accent);
-            eyebrow.Margin = new Padding(0, 12, 0, 8);
-            AddPage(eyebrow, 32);
-            var heading = MakeLabel("Download what you love.", 32, true, Cream);
-            heading.Margin = new Padding(0, 0, 0, 5);
-            AddPage(heading, 48);
-            var intro = MakeLabel("Save videos and playlists in your preferred format, with downloads organized right on this PC.", 11, false, Muted);
-            AddPage(intro, 28);
+            var eyebrow = MakeLabel("YOUTUBE VIDEO & PLAYLIST DOWNLOADER", Theme.EyebrowFont, true, Accent);
+            eyebrow.Margin = new Padding(0, Theme.Space12, 0, Theme.Space8);
+            AddPage(eyebrow, Theme.HeaderEyebrowHeight);
+            var heading = MakeLabel("Download what you love.", Theme.TitleFont, true, Cream);
+            heading.Margin = new Padding(0, 0, 0, Theme.HeadingBottomGap);
+            AddPage(heading, Theme.MainTitleHeight);
+            var intro = MakeLabel("Save videos and playlists in your preferred format, with downloads organized right on this PC.", Theme.BodyFont, false, Muted);
+            AddPage(intro, Theme.MainSubtitleHeight);
 
-            setupCard = MakeCard(116);
-            var setupTitle = MakeLabel("Getting your app ready", 16, true, Cream);
-            setupTitle.Location = new Point(18, 13);
-            setupCard.Controls.Add(setupTitle);
-            setupMessage = MakeLabel("Preparing the required tools. This is only needed once.", 10, false, Muted);
-            setupMessage.Location = new Point(20, 43);
-            setupCard.Controls.Add(setupMessage);
-            setupDetail = MakeLabel("Checking setup...", 9, false, Muted);
-            setupDetail.Location = new Point(20, 72);
-            setupCard.Controls.Add(setupDetail);
-            setupProgress = new ProgressBar { Location = new Point(20, 96), Size = new Size(680, 8), Style = ProgressBarStyle.Marquee, MarqueeAnimationSpeed = 24 };
-            setupCard.Controls.Add(setupProgress);
+            setupCard = MakeCard(0);
+            setupCard.AutoSize = true;
+            setupCard.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            var setupLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                ColumnCount = 2,
+                RowCount = 4,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
+            };
+            setupLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            setupLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var setupTitle = MakeLabel("Getting your app ready", Theme.SectionFont, true, Cream);
+            setupLayout.Controls.Add(setupTitle, 0, 0);
+            setupLayout.SetColumnSpan(setupTitle, 2);
+            setupMessage = MakeLabel("Preparing the required tools. This is only needed once.", Theme.BodyFont, false, Muted);
+            setupMessage.Margin = new Padding(0, Theme.Space8, 0, Theme.Space8);
+            setupLayout.Controls.Add(setupMessage, 0, 1);
+            setupLayout.SetColumnSpan(setupMessage, 2);
+            setupDetail = MakeLabel("Checking setup...", Theme.CaptionFont, false, Muted);
+            setupLayout.Controls.Add(setupDetail, 0, 2);
+            setupProgress = new ModernProgressBar { Dock = DockStyle.Top, Height = Theme.ProgressHeight, Indeterminate = true, Margin = new Padding(0, Theme.Space8, 0, 0) };
+            setupLayout.Controls.Add(setupProgress, 0, 3);
+            setupLayout.SetColumnSpan(setupProgress, 2);
             retrySetup = MakeButton("Try again", false);
-            retrySetup.Size = new Size(100, 32);
-            retrySetup.Location = new Point(735, 68);
+            retrySetup.Size = new Size(Theme.RetryButtonWidth, Theme.ControlHeight);
             retrySetup.Visible = false;
             retrySetup.Click += async delegate
             {
@@ -174,35 +199,46 @@ namespace YTDownloader
                 retrySetup.Enabled = true;
                 await RefreshSetup();
             };
-            setupCard.Controls.Add(retrySetup);
-            AddPage(setupCard, 126);
+            setupLayout.Controls.Add(retrySetup, 1, 2);
+            setupCard.Controls.Add(setupLayout);
+            AddPage(setupCard, 0);
 
-            var urlCard = MakeCard(158);
-            var urlTitle = MakeLabel("Paste a video or playlist link", 11, true, Cream);
-            urlTitle.Location = new Point(18, 13);
-            urlCard.Controls.Add(urlTitle);
-            var local = MakeLabel("Runs on this PC", 9, false, Muted);
+            var urlCard = MakeCard(0);
+            urlCard.AutoSize = true;
+            urlCard.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            var urlLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                ColumnCount = 1,
+                RowCount = 3,
+                BackColor = Color.Transparent,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
+            };
+            urlLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            var urlHeader = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 0, 0, Theme.Space8) };
+            urlHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            urlHeader.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var urlTitle = MakeLabel("Paste a video or playlist link", Theme.BodyFont, true, Cream);
+            var local = MakeLabel("Runs on this PC", Theme.CaptionFont, false, Muted);
             local.TextAlign = ContentAlignment.MiddleRight;
-            local.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            local.Location = new Point(650, 14);
-            local.Size = new Size(210, 22);
-            urlCard.Controls.Add(local);
-            urlBox = MakeTextBox();
-            urlBox.Location = new Point(18, 52);
-            urlBox.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            urlBox.Size = new Size(680, 38);
-            urlBox.Font = new Font("Segoe UI", 11);
-            SetCueBanner(urlBox, "Paste a YouTube video or playlist link...");
-            AddTextPadding(urlBox);
-            pasteButton = MakeIconButton("Paste");
-            pasteButton.Location = new Point(urlBox.Right - 82, urlBox.Top + 5);
-            pasteButton.Size = new Size(70, 28);
-            pasteButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            pasteButton.Click += delegate
+            urlHeader.Controls.Add(urlTitle, 0, 0);
+            urlHeader.Controls.Add(local, 1, 0);
+            urlLayout.Controls.Add(urlHeader, 0, 0);
+
+            var inputRow = new TableLayoutPanel { Dock = DockStyle.Top, Height = Theme.InputHeight, ColumnCount = 3, RowCount = 1, Margin = Padding.Empty };
+            inputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            inputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.Space12));
+            inputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.UrlAnalyzeButtonWidth));
+            urlBox = new ModernTextBox { Dock = DockStyle.Fill, Height = Theme.InputHeight, TabIndex = 0 };
+            urlBox.SetPlaceholder("Paste a YouTube video or playlist link...");
+            urlBox.AccessibleName = "YouTube video or playlist link";
+            pasteButton = urlBox.AddTrailingButton("Paste", delegate
             {
                 if (Clipboard.ContainsText()) urlBox.Text = Clipboard.GetText().Trim();
-            };
-            urlCard.Controls.Add(pasteButton);
+            });
+            pasteButton.AccessibleName = "Paste link from clipboard";
             urlBox.KeyDown += async delegate(object sender, KeyEventArgs e)
             {
                 if (e.Control && e.KeyCode == Keys.V)
@@ -217,86 +253,156 @@ namespace YTDownloader
                     e.SuppressKeyPress = true;
                     return;
                 }
-                if (e.KeyCode != Keys.Enter) return;
-                e.SuppressKeyPress = true;
-                if (!analyzing) await Analyze();
+                if (e.KeyCode == Keys.Enter)
+                {
+                    e.SuppressKeyPress = true;
+                    if (!analyzing && analyzeButton.Enabled) await Analyze();
+                }
             };
             urlBox.TextChanged += delegate { UpdateAnalyzeButton(); };
-            urlCard.Controls.Add(urlBox);
             analyzeButton = MakeButton("Analyze link", true);
-            analyzeButton.Location = new Point(710, 50);
-            analyzeButton.Size = new Size(150, 42);
-            analyzeButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            analyzeButton.Dock = DockStyle.Fill;
+            analyzeButton.Height = Theme.InputHeight;
+            analyzeButton.Margin = Padding.Empty;
+            analyzeButton.TabIndex = 1;
             analyzeButton.Click += async delegate { await Analyze(); };
-            urlCard.Controls.Add(analyzeButton);
-            analysisStatus = MakeLabel("", 9, false, Muted);
-            analysisStatus.Location = new Point(20, 98);
-            analysisStatus.Size = new Size(820, 18);
-            analysisStatus.Visible = false;
-            urlCard.Controls.Add(analysisStatus);
-            analysisProgress = new ProgressBar
+            analyzeButton.AccessibleName = "Analyze link";
+            inputRow.Controls.Add(urlBox, 0, 0);
+            inputRow.Controls.Add(new Panel { Dock = DockStyle.Fill, Width = Theme.Space12 }, 1, 0);
+            inputRow.Controls.Add(analyzeButton, 2, 0);
+            urlLayout.Controls.Add(inputRow, 0, 1);
+
+            analysisStatusRow = new FlowLayoutPanel
             {
-                Location = new Point(20, 120),
-                Size = new Size(260, 8),
-                Style = ProgressBarStyle.Marquee,
-                MarqueeAnimationSpeed = 18,
+                AutoSize = true,
+                WrapContents = false,
+                FlowDirection = FlowDirection.LeftToRight,
+                Margin = new Padding(0, Theme.Space8, 0, 0),
+                Padding = Padding.Empty,
                 Visible = false
             };
-            urlCard.Controls.Add(analysisProgress);
-            urlCard.Resize += delegate
-            {
-                urlBox.Width = Math.Max(120, urlCard.ClientSize.Width - 200);
-                pasteButton.Left = urlBox.Right - pasteButton.Width - 4;
-                analyzeButton.Left = urlCard.ClientSize.Width - analyzeButton.Width - 18;
-                local.Left = urlCard.ClientSize.Width - local.Width - 18;
-                analysisStatus.Width = Math.Max(120, urlCard.ClientSize.Width - 36);
-            };
-            AddPage(urlCard, 168);
+            statusDot = new StatusIndicator { Margin = new Padding(0, Theme.Space8, Theme.Space8, 0) };
+            analysisStatus = MakeLabel("", Theme.CaptionFont, false, Muted);
+            analysisStatus.AutoEllipsis = true;
+            analysisStatus.Margin = new Padding(0, Theme.Space4, Theme.Space12, 0);
+            analysisProgress = new ModernProgressBar { Width = Theme.AnalysisProgressWidth, Margin = new Padding(0, Theme.Space8, 0, 0), Visible = false };
+            analysisStatusRow.Controls.Add(statusDot);
+            analysisStatusRow.Controls.Add(analysisStatus);
+            analysisStatusRow.Controls.Add(analysisProgress);
+            urlLayout.Controls.Add(analysisStatusRow, 0, 2);
+            urlCard.Controls.Add(urlLayout);
+            analysisStatus.Tag = "muted";
+            AddPage(urlCard, 0);
 
-            errorLabel = MakeLabel("", 10, true, AppTheme.Error);
+            errorLabel = MakeLabel("", Theme.ErrorFont, true, Theme.Error);
             errorLabel.Tag = "error";
             errorLabel.Visible = false;
-            AddPage(errorLabel, 34);
+            AddPage(errorLabel, Theme.ErrorLabelHeight);
 
-            resultCard = MakeCard(452);
+            resultCard = MakeCard(0);
+            resultCard.AutoSize = true;
+            resultCard.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             resultCard.Visible = false;
+            var resultLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                ColumnCount = 1,
+                RowCount = 5,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty,
+                BackColor = Color.Transparent
+            };
+            resultLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+
+            var resultHeader = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                ColumnCount = 3,
+                RowCount = 1,
+                Margin = new Padding(0, 0, 0, Theme.Space16)
+            };
+            resultHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.ThumbnailWidth));
+            resultHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.Space16));
+            resultHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            var thumbnailFrame = new RoundedPanel
+            {
+                Dock = DockStyle.Top,
+                Height = Theme.ThumbnailHeight,
+                BackColor = Soft,
+                BorderColor = Theme.Border,
+                Radius = Theme.ControlRadius
+            };
             videoThumbnail = new PictureBox
             {
-                Location = new Point(18, 14),
-                Size = new Size(160, 90),
+                Dock = DockStyle.Fill,
                 SizeMode = PictureBoxSizeMode.Zoom,
                 BackColor = Soft,
                 Visible = false,
                 BorderStyle = BorderStyle.None,
                 Tag = "field"
             };
-            ApplyRoundedCorners(videoThumbnail, 8);
-            resultCard.Controls.Add(videoThumbnail);
-            videoTitle = MakeLabel("", 16, true, Cream);
-            videoTitle.Location = new Point(192, 14);
-            videoTitle.Size = new Size(680, 44);
+            ApplyRoundedCorners(videoThumbnail, Theme.ControlRadius);
+            thumbnailFrame.Controls.Add(videoThumbnail);
+            resultHeader.Controls.Add(thumbnailFrame, 0, 0);
+            resultHeader.Controls.Add(new Panel { Dock = DockStyle.Fill }, 1, 0);
+            var titleStack = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                ColumnCount = 1,
+                RowCount = 3,
+                Margin = Padding.Empty
+            };
+            titleStack.RowStyles.Add(new RowStyle(SizeType.Absolute, Theme.TitleTextHeight));
+            titleStack.RowStyles.Add(new RowStyle(SizeType.Absolute, Theme.Space4));
+            titleStack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            videoTitle = MakeLabel("", Theme.VideoTitleFont, true, Cream);
+            videoTitle.AutoSize = false;
+            videoTitle.Dock = DockStyle.Fill;
             videoTitle.AutoEllipsis = true;
-            videoTitle.MaximumSize = new Size(680, 44);
-            resultCard.Controls.Add(videoTitle);
-            videoMeta = MakeLabel("", 10, false, Muted);
-            videoMeta.Location = new Point(192, 64);
-            videoMeta.Size = new Size(680, 20);
+            var titleToolTip = new ToolTip();
+            videoTitle.TextChanged += delegate { titleToolTip.SetToolTip(videoTitle, videoTitle.Text); };
+            videoMeta = MakeLabel("", Theme.CaptionFont, false, Muted);
+            videoMeta.Dock = DockStyle.Fill;
             videoMeta.Tag = "muted";
-            resultCard.Controls.Add(videoMeta);
+            titleStack.Controls.Add(videoTitle, 0, 0);
+            titleStack.Controls.Add(new Panel(), 0, 1);
+            titleStack.Controls.Add(videoMeta, 0, 2);
+            resultHeader.Controls.Add(titleStack, 2, 0);
+            resultLayout.Controls.Add(resultHeader, 0, 0);
+
+            var tabs = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                WrapContents = false,
+                FlowDirection = FlowDirection.LeftToRight,
+                Margin = new Padding(0, 0, 0, Theme.Space12),
+                Padding = Padding.Empty
+            };
             combinedTab = MakeTab("Video + audio", "combined");
             videoTab = MakeTab("Video only", "video");
             audioTab = MakeTab("Audio only", "audio");
-            combinedTab.Location = new Point(192, 92);
-            videoTab.Location = new Point(340, 92);
-            audioTab.Location = new Point(468, 92);
-            resultCard.Controls.Add(combinedTab);
-            resultCard.Controls.Add(videoTab);
-            resultCard.Controls.Add(audioTab);
+            tabs.Controls.Add(combinedTab);
+            tabs.Controls.Add(videoTab);
+            tabs.Controls.Add(audioTab);
+            resultLayout.Controls.Add(tabs, 0, 1);
+
+            var formatsFrame = new RoundedPanel
+            {
+                Dock = DockStyle.Top,
+                Height = Theme.QualityListHeight,
+                BackColor = Soft,
+                BorderColor = Theme.Border,
+                Radius = Theme.ControlRadius,
+                Padding = new Padding(Theme.Space4),
+                Margin = new Padding(0, 0, 0, Theme.Space16)
+            };
             formats = new ThemedListView
             {
-                Location = new Point(18, 126),
-                Size = new Size(844, 184),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Dock = DockStyle.Fill,
                 View = View.Details,
                 FullRowSelect = true,
                 MultiSelect = false,
@@ -305,37 +411,61 @@ namespace YTDownloader
                 BackColor = Soft,
                 ForeColor = Cream,
                 BorderStyle = BorderStyle.None,
+                ShowItemToolTips = true,
                 Tag = "field"
             };
-            formats.Font = new Font("Segoe UI", 10.5f);
-            ApplyRoundedCorners(formats, 8);
-            formats.Columns.Add("Quality", 95);
-            formats.Columns.Add("Video / audio", 360);
-            formats.Columns.Add("Container", 95);
-            formats.Columns.Add("Size", 130);
-            resultCard.Controls.Add(formats);
-            var folderLabel = MakeLabel("Save to", 10, true, Cream);
-            folderLabel.Location = new Point(18, 318);
-            resultCard.Controls.Add(folderLabel);
+            formats.Columns.Add("Quality", Theme.QualityColumnWidth);
+            formats.Columns.Add("Video / audio", Theme.QualityDetailsMinWidth);
+            formats.Columns.Add("Container", Theme.ContainerColumnWidth);
+            formats.Columns.Add("Size", Theme.SizeColumnWidth, HorizontalAlignment.Right);
+            formats.SelectedIndexChanged += delegate { downloadButton.Enabled = formats.SelectedItems.Count > 0; };
+            formats.AccessibleName = "Available download formats";
+            formatsFrame.Controls.Add(formats);
+            resultLayout.Controls.Add(formatsFrame, 0, 2);
+            Theme.EnableDarkScrollbars(formats);
+
+            var saveSection = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                ColumnCount = 1,
+                RowCount = 2,
+                Margin = new Padding(0, 0, 0, Theme.Space12)
+            };
+            var folderLabel = MakeLabel("Save to", Theme.CaptionFont, true, Muted);
+            folderLabel.Margin = new Padding(0, 0, 0, Theme.Space8);
             outputFolder = MakeTextBox();
-            outputFolder.Location = new Point(18, 342);
-            outputFolder.Size = new Size(700, 36);
-            outputFolder.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            resultCard.Controls.Add(outputFolder);
+            outputFolder.AccessibleName = "Save to folder";
+            outputFolder.Dock = DockStyle.Fill;
+            outputFolder.Height = Theme.ControlHeight;
+            var folderInputRow = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = Theme.ControlHeight,
+                ColumnCount = 3,
+                RowCount = 1,
+                Margin = Padding.Empty
+            };
+            folderInputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            folderInputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.Space12));
+            folderInputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.BrowseButtonWidth));
             var browse = MakeButton("Browse", false);
-            browse.Location = new Point(730, 340);
-            browse.Size = new Size(132, 40);
-            browse.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            browse.Dock = DockStyle.Fill;
+            browse.AccessibleName = "Browse for download folder";
             browse.Click += delegate { BrowseForFolder(outputFolder); };
-            resultCard.Controls.Add(browse);
-            playlistNumbering = new CheckBox
+            folderInputRow.Controls.Add(outputFolder, 0, 0);
+            folderInputRow.Controls.Add(new Panel { Dock = DockStyle.Fill }, 1, 0);
+            folderInputRow.Controls.Add(browse, 2, 0);
+            saveSection.Controls.Add(folderLabel, 0, 0);
+            saveSection.Controls.Add(folderInputRow, 0, 1);
+            resultLayout.Controls.Add(saveSection, 0, 3);
+
+            playlistNumbering = new ModernCheckBox
             {
                 Text = "Prefix filenames with playlist order (1., 2., 3., ...)",
-                Location = new Point(18, 384),
-                AutoSize = true,
-                ForeColor = Cream,
-                BackColor = PanelColor,
+                Dock = DockStyle.Top,
                 Visible = false,
+                Margin = new Padding(0, 0, 0, Theme.Space8),
                 Tag = "checkbox"
             };
             playlistNumbering.CheckedChanged += async delegate
@@ -350,67 +480,78 @@ namespace YTDownloader
                 }
                 catch (Exception ex) { SetError(ex.Message); }
             };
-            resultCard.Controls.Add(playlistNumbering);
+            resultLayout.Controls.Add(playlistNumbering, 0, 4);
             downloadButton = MakeButton("Download", true);
-            downloadButton.Location = new Point(18, 400);
-            downloadButton.Size = new Size(844, 42);
-            downloadButton.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            downloadButton.Dock = DockStyle.Top;
+            downloadButton.Height = Theme.DownloadButtonHeight;
+            downloadButton.Margin = new Padding(0, Theme.Space16, 0, 0);
             downloadButton.Click += async delegate { await QueueDownload(); };
-            resultCard.Controls.Add(downloadButton);
+            downloadButton.Enabled = false;
+            resultLayout.RowCount++;
+            resultLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            resultLayout.Controls.Add(downloadButton, 0, 5);
+            resultCard.Controls.Add(resultLayout);
             resultCard.Resize += delegate
             {
-                formats.Width = resultCard.ClientSize.Width - 36;
-                var containerWidth = formats.Width;
-                formats.Columns[0].Width = 95;
-                formats.Columns[2].Width = 95;
-                formats.Columns[3].Width = 130;
-                formats.Columns[1].Width = Math.Max(180, containerWidth - 320);
-                outputFolder.Width = resultCard.ClientSize.Width - browse.Width - 54;
-                browse.Left = resultCard.ClientSize.Width - browse.Width - 18;
-                downloadButton.Width = resultCard.ClientSize.Width - 36;
-                videoTitle.Width = Math.Max(260, resultCard.ClientSize.Width - 210);
-                videoMeta.Width = videoTitle.Width;
+                FitFormatColumns();
             };
-            AddPage(resultCard, 462);
+            formats.Resize += delegate { FitFormatColumns(); };
+            AddPage(resultCard, 0);
 
-            var queueHead = new Panel { Width = 900, Height = 40, BackColor = Ink, Margin = new Padding(0, 24, 0, 2) };
-            var queueTitle = MakeLabel("Downloads", 17, true, Cream);
-            queueTitle.Location = new Point(2, 4);
-            queueHead.Controls.Add(queueTitle);
+            var queueHead = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Width = Theme.ContentMaxWidth,
+                Height = Theme.ControlHeight,
+                ColumnCount = 2,
+                RowCount = 1,
+                BackColor = Ink,
+                Margin = new Padding(0, Theme.Space24, 0, Theme.Space8)
+            };
+            queueHead.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            queueHead.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var queueTitle = MakeLabel("Downloads", Theme.DownloadHeaderFont, true, Cream);
+            queueTitle.Dock = DockStyle.Fill;
+            queueTitle.TextAlign = ContentAlignment.MiddleLeft;
+            queueHead.Controls.Add(queueTitle, 0, 0);
             clearJobs = MakeButton("Clear finished", false);
-            clearJobs.Location = new Point(720, 1);
-            clearJobs.Size = new Size(150, 34);
-            clearJobs.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            clearJobs.Width = Theme.ClearButtonWidth;
+            clearJobs.Height = Theme.ControlHeight;
             clearJobs.Click += async delegate
             {
                 try { await Task.Run(delegate { Request("job", new Dictionary<string, object> { { "action", "clear" } }); }); await RefreshJobs(); }
                 catch (Exception ex) { SetError(ex.Message); }
             };
-            queueHead.Controls.Add(clearJobs);
-            queueHead.Resize += delegate { clearJobs.Left = queueHead.ClientSize.Width - clearJobs.Width; };
-            AddPage(queueHead, 44);
+            queueHead.Controls.Add(clearJobs, 1, 0);
+            AddPage(queueHead, 0);
             jobsPanel = new FlowLayoutPanel
             {
                 FlowDirection = FlowDirection.TopDown,
                 WrapContents = false,
                 AutoScroll = true,
-                Height = 220,
-                Width = 900,
+                Height = Theme.DownloadsPanelHeight,
+                Width = Theme.ContentMaxWidth,
                 BackColor = Ink,
                 Margin = Padding.Empty,
                 Tag = "background"
             };
-            emptyJobsState = MakeLabel("↓  No downloads yet", 12, true, Muted);
-            emptyJobsState.TextAlign = ContentAlignment.MiddleCenter;
-            emptyJobsState.Dock = DockStyle.Fill;
-            emptyJobsState.Tag = "muted";
-            jobsPanel.Controls.Add(emptyJobsState);
-            AddPage(jobsPanel, 220);
+            emptyJobsState = CreateEmptyJobsState();
+            jobsPanel.Resize += delegate
+            {
+                var width = JobsContentWidth();
+                if (jobsPanel.Controls.Contains(emptyJobsState)) emptyJobsState.Width = width;
+                foreach (Control item in jobsPanel.Controls)
+                {
+                    if (!Object.ReferenceEquals(item, emptyJobsState)) item.Width = width;
+                }
+            };
+            AddPage(jobsPanel, Theme.DownloadsPanelHeight);
+            Theme.EnableDarkScrollbars(jobsPanel);
 
-            note = MakeLabel("Only download content you own or have permission to download, and follow applicable laws and YouTube's Terms of Service. This app does not bypass DRM, logins, or paywalls.", 9, false, Muted);
-            note.MaximumSize = new Size(890, 80);
-            note.Margin = new Padding(0, 26, 0, 24);
-            AddPage(note, 44);
+            note = MakeLabel("Only download content you own or have permission to download, and follow applicable laws and YouTube's Terms of Service. This app does not bypass DRM, logins, or paywalls.", Theme.CaptionFont, false, Muted);
+            note.MaximumSize = new Size(Theme.ContentMaxWidth, Theme.DisclaimerMaxHeight);
+            note.Margin = new Padding(0, Theme.Space24, 0, Theme.Space24);
+            AddPage(note, Theme.DisclaimerHeight);
 
             setupTimer = new System.Windows.Forms.Timer { Interval = 700 };
             setupTimer.Tick += async delegate { await RefreshSetup(); };
@@ -473,17 +614,61 @@ namespace YTDownloader
 
         private void AddPage(Control control, int height)
         {
-            control.Width = 900;
+            control.Width = Theme.ContentMaxWidth;
             if (height > 0) control.Height = height;
-            control.Margin = new Padding(0, 0, 0, 14);
+            control.Margin = new Padding(0, 0, 0, Theme.CardGap);
             page.Controls.Add(control);
+        }
+
+        private static Control CreateEmptyJobsState()
+        {
+            var state = new TableLayoutPanel
+            {
+                Height = Theme.EmptyStateHeight,
+                ColumnCount = 1,
+                RowCount = 2,
+                BackColor = Color.Transparent,
+                Margin = Padding.Empty,
+                Padding = new Padding(0, Theme.Space16, 0, Theme.Space16)
+            };
+            state.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            state.RowStyles.Add(new RowStyle(SizeType.Percent, 55));
+            state.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
+            var title = MakeLabel("↓  No downloads yet", Theme.BodyFont, true, Muted);
+            title.Dock = DockStyle.Fill;
+            title.TextAlign = ContentAlignment.BottomCenter;
+            var hint = MakeLabel("Analyze a link to get started", Theme.CaptionFont, false, Muted);
+            hint.Dock = DockStyle.Fill;
+            hint.TextAlign = ContentAlignment.TopCenter;
+            state.Controls.Add(title, 0, 0);
+            state.Controls.Add(hint, 0, 1);
+            return state;
         }
 
         private void CenterPage()
         {
-            page.Width = Math.Min(1000, Math.Max(620, body.ClientSize.Width - 64));
+            var availableWidth = Math.Max(1, body.ClientSize.Width - body.Padding.Horizontal);
+            page.Width = Math.Min(Theme.ContentMaxWidth, availableWidth);
             foreach (Control control in page.Controls) control.Width = page.Width;
-            page.Left = Math.Max(12, (body.ClientSize.Width - page.Width) / 2);
+            page.Left = body.Padding.Left + Math.Max(0, (availableWidth - page.Width) / 2);
+        }
+
+        private int JobsContentWidth()
+        {
+            return Math.Max(1, jobsPanel.ClientSize.Width - SystemInformation.VerticalScrollBarWidth);
+        }
+
+        private void FitFormatColumns()
+        {
+            if (formats == null || formats.Columns.Count < 4) return;
+            var listWidth = Math.Max(
+                Theme.QualityColumnWidth + Theme.ContainerColumnWidth + Theme.SizeColumnWidth + Theme.QualityDetailsMinWidth,
+                formats.ClientSize.Width);
+            formats.Columns[0].Width = Theme.QualityColumnWidth;
+            formats.Columns[2].Width = Theme.ContainerColumnWidth;
+            formats.Columns[3].Width = Theme.SizeColumnWidth;
+            formats.Columns[1].Width = Math.Max(Theme.QualityDetailsMinWidth,
+                listWidth - Theme.QualityColumnWidth - Theme.ContainerColumnWidth - Theme.SizeColumnWidth);
         }
 
         private static Label MakeLabel(string text, float size, bool bold, Color color)
@@ -492,134 +677,60 @@ namespace YTDownloader
             {
                 Text = text,
                 AutoSize = true,
-                Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular),
+                Font = Theme.CreateFont(size, bold ? FontStyle.Bold : FontStyle.Regular),
                 ForeColor = color,
                 BackColor = Color.Transparent,
                 Tag = color == Muted ? "muted" : color == Accent ? "accent" : "text"
             };
         }
 
-        private static Panel MakeCard(int height)
+        private static RoundedPanel MakeCard(int height)
         {
-            var card = new RoundedCard(12)
+            var card = new RoundedPanel
             {
                 Height = height,
                 BackColor = PanelColor,
-                Padding = new Padding(16),
-                BorderStyle = BorderStyle.None,
-                BorderColor = AppTheme.Border,
+                Padding = new Padding(Theme.CardPadding),
+                BorderColor = Theme.Border,
                 Tag = "card"
             };
             return card;
         }
 
-        private static Button MakeButton(string text, bool primary)
+        private static ModernButton MakeButton(string text, bool primary)
         {
-            var button = new Button
+            var button = new ModernButton
             {
                 Text = text,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = primary ? Blue : Soft,
-                ForeColor = Cream,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Cursor = Cursors.Hand,
-                UseVisualStyleBackColor = false,
-                Tag = primary ? "primary" : "secondary"
+                Kind = primary ? ButtonKind.Primary : ButtonKind.Secondary,
+                MinimumSize = new Size(Theme.ButtonMinWidth, Theme.ControlHeight),
+                Margin = Padding.Empty
             };
-            button.FlatAppearance.BorderColor = primary ? AppTheme.BorderStrong : AppTheme.Border;
-            button.FlatAppearance.BorderSize = 1;
-            button.FlatAppearance.MouseOverBackColor = primary ? AppTheme.PrimaryHover : AppTheme.SurfaceElevated;
-            button.FlatAppearance.MouseDownBackColor = primary ? AppTheme.PrimaryPressed : AppTheme.SurfaceElevated;
-            button.EnabledChanged += delegate
-            {
-                button.ForeColor = button.Enabled ? Cream : AppTheme.DisabledText;
-                button.Cursor = button.Enabled ? Cursors.Hand : Cursors.Default;
-                button.FlatAppearance.BorderColor = button.Enabled
-                    ? (primary ? AppTheme.BorderStrong : AppTheme.Border)
-                    : AppTheme.Border;
-            };
-            button.MouseEnter += delegate { if (button.Enabled) button.FlatAppearance.BorderColor = AppTheme.PrimaryHover; };
-            button.MouseLeave += delegate { if (button.Enabled) button.FlatAppearance.BorderColor = primary ? AppTheme.BorderStrong : AppTheme.Border; };
-            ApplyRoundedCorners(button, 8);
             return button;
         }
-
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, ref RECT lParam);
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct RECT
-        {
-            public int Left;
-            public int Top;
-            public int Right;
-            public int Bottom;
-        }
-
-        private const int EM_SETCUEBANNER = 0x1501;
-        private const int EM_SETRECT = 0xB3;
-
-        [DllImport("dwmapi.dll")]
-        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
         private static void EnableDarkTitleBar(Form form)
         {
-            form.HandleCreated += delegate
+            Theme.EnableDarkTitleBar(form);
+        }
+
+        private static ModernButton MakeIconButton(string glyph)
+        {
+            var button = new ModernButton
             {
-                var useDark = 1;
-                DwmSetWindowAttribute(form.Handle, 20, ref useDark, sizeof(int));
+                Text = glyph,
+                IconOnly = true,
+                Kind = ButtonKind.Secondary,
+                Size = new Size(Theme.IconButtonSize, Theme.IconButtonSize),
+                Font = Theme.CreateFont(Theme.IconGlyphFont, FontStyle.Bold),
+                AccessibleRole = AccessibleRole.PushButton
             };
-        }
-
-        private static void SetCueBanner(TextBox box, string text)
-        {
-            box.HandleCreated += delegate { SendMessage(box.Handle, EM_SETCUEBANNER, (IntPtr)1, text); };
-        }
-
-        private static void AddTextPadding(TextBox box)
-        {
-            Action apply = delegate
-            {
-                if (!box.IsHandleCreated) return;
-                var rect = new RECT { Left = 12, Top = 8, Right = box.Width - 12, Bottom = box.Height - 8 };
-                SendMessage(box.Handle, EM_SETRECT, IntPtr.Zero, ref rect);
-            };
-            box.HandleCreated += delegate { apply(); };
-            box.Resize += delegate { apply(); };
-        }
-
-        private static Button MakeIconButton(string text)
-        {
-            var button = MakeButton(text, false);
-            button.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
-            button.Tag = "secondary";
             return button;
         }
 
-        private static TextBox MakeTextBox()
+        private static ModernTextBox MakeTextBox()
         {
-            var box = new TextBox
-            {
-                BackColor = Soft,
-                ForeColor = Cream,
-                BorderStyle = BorderStyle.None,
-                Font = new Font("Segoe UI Variable", 10.5f, FontStyle.Regular),
-                Tag = "field"
-            };
-            box.GotFocus += delegate
-            {
-                box.BackColor = AppTheme.SurfaceElevated;
-            };
-            box.LostFocus += delegate
-            {
-                box.BackColor = Soft;
-            };
-            AddTextPadding(box);
-            ApplyRoundedCorners(box, 8);
-            return box;
+            return new ModernTextBox { BackColor = Theme.SurfaceInput, ForeColor = Theme.Text };
         }
 
         private static void ApplyRoundedCorners(Control control, int radius)
@@ -645,10 +756,12 @@ namespace YTDownloader
             apply();
         }
 
-        private Button MakeTab(string text, string mode)
+        private ModernButton MakeTab(string text, string mode)
         {
             var button = MakeButton(text, false);
-            button.Size = new Size(mode == "combined" ? 140 : 120, 34);
+            button.Height = Theme.SegmentedTabHeight;
+            button.Width = mode == "combined" ? Theme.SegmentedCombinedWidth : Theme.SegmentedTabWidth;
+            button.Margin = new Padding(0, 0, Theme.Space8, 0);
             button.Click += delegate { SelectMode(mode); };
             return button;
         }
@@ -676,7 +789,7 @@ namespace YTDownloader
             {
                 setupMessage.Text = "The downloader service could not start.";
                 setupDetail.Text = ex.Message;
-                setupProgress.Style = ProgressBarStyle.Blocks;
+                setupProgress.Indeterminate = false;
                 setupProgress.Value = 0;
                 SetError(ex.Message);
                 MessageBox.Show(this, ex.Message + "\n\nCheck the app log in %LOCALAPPDATA%\\YTDownloader\\app.log.", "YT Downloader", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -785,10 +898,6 @@ namespace YTDownloader
                 valid = host == "youtu.be" || host == "youtube.com" || host.EndsWith(".youtube.com");
             }
             analyzeButton.Enabled = setupReady && valid;
-            urlBox.BorderStyle = address.Length == 0
-                ? BorderStyle.None
-                : (valid ? BorderStyle.None : BorderStyle.FixedSingle);
-            if (address.Length > 0 && !valid) urlBox.BackColor = AppTheme.SurfaceElevated;
         }
 
         private async Task RefreshSetup()
@@ -808,7 +917,7 @@ namespace YTDownloader
                     setupMessage.Text = "Setup needs a little help.";
                     setupDetail.Text = GetString(result, "error", GetString(result, "message"));
                     retrySetup.Visible = true;
-                    setupProgress.Style = ProgressBarStyle.Blocks;
+                    setupProgress.Indeterminate = false;
                     setupProgress.Value = 0;
                 }
                 else
@@ -818,13 +927,12 @@ namespace YTDownloader
                     retrySetup.Visible = false;
                     if (percent.HasValue)
                     {
-                        setupProgress.Style = ProgressBarStyle.Blocks;
+                        setupProgress.Indeterminate = false;
                         setupProgress.Value = Math.Max(0, Math.Min(100, percent.Value));
                     }
                     else
                     {
-                        setupProgress.Style = ProgressBarStyle.Marquee;
-                        setupProgress.MarqueeAnimationSpeed = 24;
+                        setupProgress.Indeterminate = true;
                     }
                 }
             }
@@ -872,13 +980,16 @@ namespace YTDownloader
             activeAnalysisId = Guid.NewGuid().ToString("N");
             analyzeButton.Enabled = false;
             analyzeButton.Text = "Cancel";
-            analyzeButton.BackColor = AppTheme.Danger;
-            analyzeButton.FlatAppearance.BorderColor = AppTheme.Danger;
-            analyzeButton.Tag = "danger";
+            analyzeButton.AccessibleName = "Cancel analysis";
+            analyzeButton.Kind = ButtonKind.Danger;
             analyzeButton.Enabled = true;
             analysisStatus.Text = "Checking the link. Video checks stop after 20s; playlists after 60s. You can cancel.";
+            analysisStatus.ForeColor = Theme.Accent;
+            statusDot.IndicatorColor = Theme.Accent;
             analysisStatus.Visible = true;
+            analysisStatusRow.Visible = true;
             analysisProgress.Visible = true;
+            analysisProgress.Indeterminate = true;
             try
             {
                 var result = await Task.Run(delegate
@@ -900,7 +1011,8 @@ namespace YTDownloader
                     : String.Join("  |  ", new[] { GetString(videoInfo, "channel"), FormatTime(GetNumber(videoInfo, "duration")) });
                 await LoadThumbnail(GetString(videoInfo, "thumb"));
                 analysisStatus.Text = "Ready: " + (playlist == null ? "video found" : "playlist found");
-                analysisStatus.ForeColor = AppTheme.Success;
+                analysisStatus.ForeColor = Theme.Success;
+                statusDot.IndicatorColor = Theme.Success;
                 analysisStatus.Visible = true;
                 outputFolder.Text = GetString(settings, "outdir");
                 playlistNumbering.Visible = playlist != null;
@@ -918,7 +1030,9 @@ namespace YTDownloader
                 if (!closing)
                 {
                     analysisStatus.Text = "Analysis cancelled. You can try another link.";
+                    statusDot.IndicatorColor = Theme.Warning;
                     analysisStatus.Visible = true;
+                    analysisStatusRow.Visible = true;
                     SetError("");
                 }
             }
@@ -927,7 +1041,10 @@ namespace YTDownloader
                 if (!closing)
                 {
                     analysisStatus.Text = "Couldn't analyze the link. Check the message below and try again.";
+                    analysisStatus.ForeColor = Theme.Danger;
+                    statusDot.IndicatorColor = Theme.Danger;
                     analysisStatus.Visible = true;
+                    analysisStatusRow.Visible = true;
                     SetError(ex.Message);
                 }
             }
@@ -940,11 +1057,11 @@ namespace YTDownloader
                 if (!IsDisposed && !closing)
                 {
                     analyzeButton.Text = "Analyze link";
-                    analyzeButton.BackColor = AppTheme.Primary;
-                    analyzeButton.FlatAppearance.BorderColor = AppTheme.BorderStrong;
-                    analyzeButton.Tag = "primary";
+                    analyzeButton.AccessibleName = "Analyze link";
+                    analyzeButton.Kind = ButtonKind.Primary;
                     UpdateAnalyzeButton();
                     analysisProgress.Visible = false;
+                    analysisProgress.Indeterminate = false;
                 }
             }
         }
@@ -952,15 +1069,16 @@ namespace YTDownloader
         private void SelectMode(string mode)
         {
             currentMode = mode;
-            combinedTab.BackColor = mode == "combined" ? Blue : Soft;
-            videoTab.BackColor = mode == "video" ? Blue : Soft;
-            audioTab.BackColor = mode == "audio" ? Blue : Soft;
+            combinedTab.Selected = mode == "combined";
+            videoTab.Selected = mode == "video";
+            audioTab.Selected = mode == "audio";
             PopulateFormats();
         }
 
         private void PopulateFormats()
         {
             formats.Items.Clear();
+            downloadButton.Enabled = false;
             if (videoInfo == null) return;
             var all = AsDictionary(GetValue(videoInfo, "formats"));
             var rows = AsList(GetValue(all, currentMode));
@@ -968,7 +1086,7 @@ namespace YTDownloader
             {
                 var row = AsDictionary(raw);
                 if (row == null) continue;
-                var item = new ListViewItem(GetString(row, "title", "Format"));
+                var item = new ListViewItem(GetString(row, "title", "Format"), 0);
                 item.SubItems.Add(GetFormatDetails(row));
                 item.SubItems.Add(GetString(row, "ext", "").ToUpperInvariant());
                 var size = GetNullableLong(row, "size");
@@ -995,6 +1113,7 @@ namespace YTDownloader
             formats.Items[selected].Selected = true;
             formats.Items[selected].Focused = true;
             formats.EnsureVisible(selected);
+            downloadButton.Enabled = true;
         }
 
         private static string GetFormatDetails(Dictionary<string, object> row)
@@ -1074,7 +1193,7 @@ namespace YTDownloader
                     {
                         var old = jobsPanel.Controls[0];
                         jobsPanel.Controls.RemoveAt(0);
-                        old.Dispose();
+                        if (!Object.ReferenceEquals(old, emptyJobsState)) old.Dispose();
                     }
                     foreach (var item in jobs)
                     {
@@ -1083,12 +1202,8 @@ namespace YTDownloader
                     }
                     if (jobs.Count == 0)
                     {
-                        var empty = MakeLabel("↓  No downloads yet", 12, true, Muted);
-                        empty.TextAlign = ContentAlignment.MiddleCenter;
-                        empty.Width = jobsPanel.ClientSize.Width;
-                        empty.Height = 80;
-                        empty.Tag = "muted";
-                        jobsPanel.Controls.Add(empty);
+                        emptyJobsState.Width = JobsContentWidth();
+                        jobsPanel.Controls.Add(emptyJobsState);
                     }
                     jobsPanel.ResumeLayout();
                     jobsSignature = nextSignature;
@@ -1107,52 +1222,78 @@ namespace YTDownloader
         private Control CreateJobCard(Dictionary<string, object> job)
         {
             var status = GetString(job, "status");
-            var card = MakeCard(status == "error" ? 150 : 132);
-            card.Width = jobsPanel.ClientSize.Width > 0 ? jobsPanel.ClientSize.Width : page.Width;
-            var title = MakeLabel(GetString(job, "title", "Download"), 10, true, Cream);
-            title.Location = new Point(16, 10);
+            var card = MakeCard(0);
+            card.AutoSize = true;
+            card.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            card.Width = jobsPanel.ClientSize.Width > 0 ? JobsContentWidth() : page.Width;
+            card.Margin = new Padding(0, 0, 0, Theme.Space8);
+            var layout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                ColumnCount = 1,
+                RowCount = 1,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty,
+                BackColor = Color.Transparent
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            var title = MakeLabel(GetString(job, "title", "Download"), Theme.BodyFont, true, Cream);
+            title.Dock = DockStyle.Top;
             title.AutoEllipsis = true;
-            title.Size = new Size(card.Width - 36, 22);
-            title.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            card.Controls.Add(title);
-            var detail = MakeLabel(GetJobDetail(job), 9, false, Muted);
-            detail.Location = new Point(18, 36);
+            title.Margin = new Padding(0, 0, 0, Theme.Space4);
+            layout.Controls.Add(title, 0, layout.RowCount - 1);
+            layout.RowCount++;
+            var detail = MakeLabel(GetJobDetail(job), Theme.CaptionFont, false, Muted);
+            detail.Dock = DockStyle.Top;
             detail.AutoEllipsis = true;
-            detail.Size = new Size(card.Width - 36, 22);
-            detail.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            card.Controls.Add(detail);
+            detail.Margin = new Padding(0, 0, 0, Theme.Space8);
+            layout.Controls.Add(detail, 0, layout.RowCount - 1);
+            layout.RowCount++;
             var active = status == "starting" || status == "downloading" || status == "merging";
             if (active)
             {
-                var progress = new ProgressBar { Location = new Point(18, 62), Size = new Size(card.Width - 36, 12), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, Maximum = 100 };
+                var progress = new ModernProgressBar { Dock = DockStyle.Top, Height = Theme.ProgressHeight, Maximum = 100 };
                 progress.Value = status == "starting" || status == "merging" ? 0 : Math.Max(0, Math.Min(100, (int)GetNumber(job, "percent")));
-                card.Controls.Add(progress);
-                var stats = MakeLabel(GetJobProgress(job), 8, false, Muted);
-                stats.Location = new Point(18, 78);
-                card.Controls.Add(stats);
+                progress.Margin = new Padding(0, 0, 0, Theme.Space8);
+                layout.Controls.Add(progress, 0, layout.RowCount - 1);
+                layout.RowCount++;
+                var stats = MakeLabel(GetJobProgress(job), Theme.CaptionFont, false, Muted);
+                stats.Dock = DockStyle.Top;
+                stats.Margin = new Padding(0, 0, 0, Theme.Space8);
+                layout.Controls.Add(stats, 0, layout.RowCount - 1);
+                layout.RowCount++;
             }
             else if (status == "done")
             {
                 detail.Text = GetString(job, "path");
                 detail.AutoEllipsis = false;
-                detail.Height = 36;
             }
             else if (status == "error")
             {
                 detail.Text = "Download failed. " + GetString(job, "error");
-                detail.ForeColor = AppTheme.Error;
+                detail.ForeColor = Theme.Danger;
                 detail.AutoEllipsis = true;
                 var details = MakeButton("View details", false);
-                details.Size = new Size(110, 30);
-                details.Location = new Point(18, 88);
+                details.Size = new Size(Theme.DetailButtonWidth, Theme.ControlHeight);
                 details.Click += delegate
                 {
                     var lines = AsList(GetValue(job, "log"));
                     MessageBox.Show(this, lines.Count == 0 ? GetString(job, "error") : String.Join(Environment.NewLine, lines.ToArray()), "Download details", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 };
-                card.Controls.Add(details);
+                layout.Controls.Add(details, 0, layout.RowCount - 1);
+                layout.RowCount++;
             }
-            var actions = new FlowLayoutPanel { Location = new Point(16, card.Height - 42), Size = new Size(card.Width - 32, 34), Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right, WrapContents = false, BackColor = PanelColor, Margin = Padding.Empty };
+            var actions = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                BackColor = Color.Transparent,
+                Margin = new Padding(0, Theme.Space8, 0, 0),
+                Padding = Padding.Empty
+            };
             if (active || status == "queued") AddJobAction(actions, "Cancel", "cancel", job);
             if (status == "error" || status == "cancelled") AddJobAction(actions, "Retry", "retry", job);
             if (status == "done")
@@ -1161,15 +1302,20 @@ namespace YTDownloader
                 AddJobAction(actions, "Open folder", "reveal", job);
             }
             if (!active && status != "queued") AddJobAction(actions, "Remove", "remove", job);
-            card.Controls.Add(actions);
+            layout.Controls.Add(actions, 0, layout.RowCount - 1);
+            card.Controls.Add(layout);
             return card;
         }
 
         private void AddJobAction(FlowLayoutPanel panel, string title, string action, Dictionary<string, object> job)
         {
-            var button = MakeButton(title, false);
-            button.Size = new Size(title == "Open folder" ? 118 : 96, 30);
-            button.Margin = new Padding(0, 0, 8, 0);
+            var glyph = action == "cancel" ? "×" : action == "retry" ? "↻" :
+                action == "open" ? "↗" : action == "reveal" ? "▣" : "−";
+            var button = MakeIconButton(glyph);
+            button.AccessibleName = title;
+            button.AccessibleDescription = title;
+            jobActionToolTip.SetToolTip(button, title);
+            button.Margin = new Padding(0, 0, Theme.Space8, 0);
             button.Click += async delegate
             {
                 try
@@ -1239,7 +1385,7 @@ namespace YTDownloader
             catch (Exception ex) { SetError(ex.Message); }
         }
 
-        private void BrowseForFolder(TextBox target)
+        private void BrowseForFolder(ModernTextBox target)
         {
             using (var dialog = new FolderBrowserDialog())
             {
@@ -1294,11 +1440,12 @@ namespace YTDownloader
                 }
                 catch { light = false; }
             }
-            var background = light ? AppTheme.LightBackground : AppTheme.Background;
-            var surface = light ? AppTheme.LightSurface : AppTheme.Surface;
-            var field = light ? AppTheme.LightField : AppTheme.Field;
-            var foreground = light ? AppTheme.LightText : AppTheme.Text;
-            var muted = light ? AppTheme.LightMuted : AppTheme.Muted;
+            Theme.SetLight(light);
+            var background = light ? Theme.LightBackground : Theme.Background;
+            var surface = light ? Theme.LightSurface : Theme.Surface;
+            var field = light ? Theme.LightField : Theme.Field;
+            var foreground = light ? Theme.LightText : Theme.Text;
+            var muted = light ? Theme.LightMuted : Theme.Muted;
             root.BackColor = background;
             root.ForeColor = foreground;
             ApplyThemeToControls(root, background, surface, field, foreground, muted, light);
@@ -1322,26 +1469,38 @@ namespace YTDownloader
         {
             foreach (Control control in root.Controls)
             {
+                var modernTextBox = control as ModernTextBox;
+                if (modernTextBox != null)
+                {
+                    modernTextBox.RefreshTheme();
+                    continue;
+                }
+                var modernComboBox = control as ModernComboBox;
+                if (modernComboBox != null)
+                {
+                    modernComboBox.RefreshTheme();
+                    continue;
+                }
                 var role = control.Tag as string;
                 if (role == "background") control.BackColor = background;
                 else if (role == "card") control.BackColor = surface;
                 else if (role == "field") { control.BackColor = field; control.ForeColor = foreground; }
                 else if (role == "checkbox") { control.BackColor = surface; control.ForeColor = foreground; }
                 else if (role == "primary") { control.BackColor = Blue; control.ForeColor = Cream; }
-                else if (role == "secondary") { control.BackColor = light ? AppTheme.LightSurface : AppTheme.SurfaceElevated; control.ForeColor = foreground; }
+                else if (role == "secondary") { control.BackColor = light ? Theme.LightSurface : Theme.SurfaceElevated; control.ForeColor = foreground; }
                 else if (role == "muted") { control.BackColor = Color.Transparent; control.ForeColor = muted; }
                 else if (role == "accent") { control.BackColor = Color.Transparent; control.ForeColor = light ? Blue : Accent; }
-                else if (role == "error") { control.BackColor = Color.Transparent; control.ForeColor = light ? AppTheme.LightError : AppTheme.Error; }
+                else if (role == "error") { control.BackColor = Color.Transparent; control.ForeColor = light ? Theme.LightError : Theme.Error; }
                 else if (role == "text") { control.BackColor = Color.Transparent; control.ForeColor = foreground; }
                 else { control.BackColor = background; control.ForeColor = foreground; }
-                var card = control as RoundedCard;
+                var card = control as RoundedPanel;
                 if (card != null)
-                    card.BorderColor = light ? AppTheme.LightBorder : AppTheme.Border;
+                    card.BorderColor = light ? Theme.LightBorder : Theme.Border;
                 var button = control as Button;
                 if (button != null)
                     button.FlatAppearance.BorderColor = role == "primary"
-                        ? (light ? AppTheme.Primary : AppTheme.PrimaryHover)
-                        : (light ? AppTheme.LightBorder : AppTheme.Border);
+                        ? (light ? Theme.Primary : Theme.PrimaryHover)
+                        : (light ? Theme.LightBorder : Theme.Border);
                 if (control.HasChildren)
                     ApplyThemeToControls(control, background, surface, field, foreground, muted, light);
             }
@@ -1443,62 +1602,119 @@ namespace YTDownloader
             private readonly Dictionary<string, object> initial;
             private readonly Dictionary<string, Control> fields = new Dictionary<string, Control>();
             private readonly Label status;
+            private readonly ModernSpinner toolSpinner;
+            private TableLayoutPanel sectionGrid;
 
             public SettingsForm(MainForm main, Dictionary<string, object> current)
             {
                 owner = main;
                 initial = current;
                 Text = "YT Downloader — Settings";
+                AutoScaleMode = AutoScaleMode.Dpi;
+                DoubleBuffered = true;
                 StartPosition = FormStartPosition.CenterParent;
                 FormBorderStyle = FormBorderStyle.Sizable;
-                MinimumSize = new Size(720, 600);
-                StartPosition = FormStartPosition.CenterParent;
-                ClientSize = new Size(760, 680);
+                MinimumSize = new Size(Theme.SettingsMinimumWidth, Theme.SettingsMinimumHeight);
+                ClientSize = new Size(Theme.SettingsWindowWidth, Theme.SettingsWindowHeight);
                 EnableDarkTitleBar(this);
                 BackColor = Ink;
                 ForeColor = Cream;
-                Font = new Font("Segoe UI", 9);
-                var content = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18), BackColor = Ink, Tag = "background" };
-                var grid = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, BackColor = Ink, Tag = "background" };
-                grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 205));
+                Font = Theme.CreateFont(Theme.BodyFont, FontStyle.Regular);
+                var content = new Panel
+                {
+                    Dock = DockStyle.Fill,
+                    AutoScroll = true,
+                    Padding = new Padding(Theme.SettingsPadding),
+                    BackColor = Ink,
+                    Tag = "background"
+                };
+                var grid = new TableLayoutPanel
+                {
+                    Dock = DockStyle.Top,
+                    AutoSize = true,
+                    ColumnCount = 1,
+                    BackColor = Ink,
+                    Tag = "background",
+                    Margin = Padding.Empty
+                };
                 grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
                 AddSection(grid, "Appearance");
-                AddCombo(grid, "Theme", "theme", new[] { "system", "light", "dark" });
+                AddCombo(sectionGrid, "Theme", "theme", new[] { "system", "light", "dark" });
                 AddSection(grid, "Download");
-                AddText(grid, "Default folder", "outdir");
-                AddCombo(grid, "Default mode", "mode", new[] { "combined", "video", "audio" });
-                AddCombo(grid, "Default quality", "quality", new[] { "highest", "2160", "1440", "1080", "720", "480", "360" });
-                AddText(grid, "Filename template", "template");
-                AddCombo(grid, "Merged container", "container", new[] { "auto", "mkv" });
-                AddCombo(grid, "Audio-only output", "audio_convert", new[] { "none", "mp3" });
-                AddCheck(grid, "Prefix playlist filenames with order", "playlist_numbering");
+                AddText(sectionGrid, "Default folder", "outdir");
+                AddCombo(sectionGrid, "Default mode", "mode", new[] { "combined", "video", "audio" });
+                AddCombo(sectionGrid, "Default quality", "quality", new[] { "highest", "2160", "1440", "1080", "720", "480", "360" });
+                AddText(sectionGrid, "Filename template", "template");
+                AddCombo(sectionGrid, "Merged container", "container", new[] { "auto", "mkv" });
+                AddCombo(sectionGrid, "Audio-only output", "audio_convert", new[] { "none", "mp3" });
+                AddCheck(sectionGrid, "Prefix playlist filenames with order", "playlist_numbering");
                 AddSection(grid, "Performance");
-                AddCombo(grid, "Simultaneous downloads", "max_concurrent", new[] { "1", "2", "3", "4" });
-                AddText(grid, "Temporary folder (optional)", "temp_dir");
+                AddCombo(sectionGrid, "Simultaneous downloads", "max_concurrent", new[] { "1", "2", "3", "4" });
+                AddText(sectionGrid, "Temporary folder (optional)", "temp_dir");
                 AddSection(grid, "Advanced");
-                status = new Label { Text = "Loading tool versions...", AutoSize = true, ForeColor = Muted, BackColor = Ink, Margin = new Padding(3, 5, 3, 12) };
-                grid.Controls.Add(new Label { Text = "Installed tools", AutoSize = true, ForeColor = Muted, BackColor = Ink, Margin = new Padding(3, 7, 3, 7) }, 0, grid.RowCount);
-                grid.Controls.Add(status, 1, grid.RowCount++);
-                var actions = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, BackColor = Ink, Margin = new Padding(0, 5, 0, 12) };
+                status = new Label
+                {
+                    Text = "Loading tool versions...",
+                    AutoSize = true,
+                    ForeColor = Theme.TextMuted,
+                    BackColor = Color.Transparent,
+                    Margin = new Padding(0, Theme.Space8, 0, Theme.Space8),
+                    Tag = "muted"
+                };
+                toolSpinner = new ModernSpinner { Visible = true, Margin = new Padding(0, Theme.Space8, Theme.Space8, 0) };
+                var toolStatus = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = Padding.Empty };
+                toolStatus.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+                toolStatus.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+                toolStatus.Controls.Add(toolSpinner, 0, 0);
+                toolStatus.Controls.Add(status, 1, 0);
+                AddRow(sectionGrid, "Installed tools", toolStatus, null, null, Theme.ToolStatusRowHeight);
+                var actions = new FlowLayoutPanel
+                {
+                    AutoSize = true,
+                    FlowDirection = FlowDirection.LeftToRight,
+                    WrapContents = true,
+                    BackColor = Color.Transparent,
+                    Margin = Padding.Empty,
+                    Padding = Padding.Empty
+                };
                 AddAction(actions, "Update yt-dlp", UpdateTools);
                 AddAction(actions, "Clear cache", ClearCache);
                 AddAction(actions, "Open logs folder", OpenLogs);
                 AddAction(actions, "Reset settings", ResetSettings);
-                grid.Controls.Add(new Label { Text = "", BackColor = Ink }, 0, grid.RowCount);
-                grid.Controls.Add(actions, 1, grid.RowCount++);
+                AddRow(sectionGrid, "", actions, null);
                 content.Controls.Add(grid);
+                Theme.EnableDarkScrollbars(content);
 
-                var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 52, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(10), BackColor = Ink };
+                var footer = new Panel
+                {
+                    Dock = DockStyle.Bottom,
+                    Height = Theme.SettingsFooterHeight,
+                    BackColor = Theme.Surface,
+                    Padding = new Padding(Theme.Space24, Theme.Space12, Theme.Space24, Theme.Space12)
+                };
+                footer.Controls.Add(new Panel { Dock = DockStyle.Top, Height = Theme.BorderWidth, BackColor = Theme.Border });
+                var buttons = new FlowLayoutPanel
+                {
+                    Dock = DockStyle.Right,
+                    AutoSize = true,
+                    FlowDirection = FlowDirection.RightToLeft,
+                    WrapContents = false,
+                    Padding = Padding.Empty,
+                    Margin = Padding.Empty,
+                    BackColor = Color.Transparent
+                };
                 var save = MakeButton("Save settings", true);
-                save.Size = new Size(138, 34);
+                save.Size = new Size(Theme.SaveButtonWidth, Theme.ControlHeight);
                 save.Click += async delegate { await SaveSettings(); };
                 var cancel = MakeButton("Cancel", false);
-                cancel.Size = new Size(92, 34);
+                cancel.Size = new Size(Theme.CancelButtonWidth, Theme.ControlHeight);
+                cancel.Margin = new Padding(0, 0, Theme.Space8, 0);
                 cancel.DialogResult = DialogResult.Cancel;
                 buttons.Controls.Add(save);
                 buttons.Controls.Add(cancel);
                 Controls.Add(content);
-                Controls.Add(buttons);
+                footer.Controls.Add(buttons);
+                Controls.Add(footer);
                 AcceptButton = save;
                 CancelButton = cancel;
                 Shown += LoadToolStatus;
@@ -1507,121 +1723,184 @@ namespace YTDownloader
 
             private void AddSection(TableLayoutPanel grid, string title)
             {
-                var label = new Label { Text = title, AutoSize = true, Font = new Font("Segoe UI", 12, FontStyle.Bold), ForeColor = Accent, BackColor = Ink, Margin = new Padding(3, 12, 3, 6), Tag = "accent" };
-                grid.Controls.Add(label, 0, grid.RowCount);
-                grid.SetColumnSpan(label, 2);
-                grid.RowCount++;
-                var divider = new Panel { Height = 1, Dock = DockStyle.Fill, BackColor = AppTheme.Border, Margin = new Padding(3, 0, 3, 8), Tag = "divider" };
-                grid.Controls.Add(divider, 0, grid.RowCount);
-                grid.SetColumnSpan(divider, 2);
-                grid.RowCount++;
-            }
-
-            private void AddRow(TableLayoutPanel grid, string title, Control field, string key)
-            {
+                var card = new RoundedPanel
+                {
+                    Dock = DockStyle.Top,
+                    AutoSize = true,
+                    AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                    BackColor = Theme.Surface,
+                    BorderColor = Theme.Border,
+                    Padding = new Padding(Theme.CardPadding),
+                    Margin = new Padding(0, 0, 0, Theme.Space24),
+                    Tag = "card"
+                };
+                sectionGrid = new TableLayoutPanel
+                {
+                    Dock = DockStyle.Top,
+                    AutoSize = true,
+                    ColumnCount = 2,
+                    BackColor = Color.Transparent,
+                    Margin = Padding.Empty,
+                    Padding = Padding.Empty
+                };
+                sectionGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.SettingsLabelWidth));
+                sectionGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+                var label = new Label
+                {
+                    Text = title,
+                    AutoSize = false,
+                    Dock = DockStyle.Fill,
+                    Font = Theme.CreateFont(Theme.SectionFont, FontStyle.Bold),
+                    ForeColor = Theme.Accent,
+                    BackColor = Color.Transparent,
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    Margin = new Padding(0, 0, 0, Theme.Space8),
+                    Tag = "accent"
+                };
+                sectionGrid.Controls.Add(label, 0, sectionGrid.RowCount);
+                sectionGrid.SetColumnSpan(label, 2);
+                sectionGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, Theme.SettingsSectionHeaderHeight));
+                sectionGrid.RowCount++;
+                var divider = new Panel { Height = Theme.BorderWidth, Dock = DockStyle.Fill, BackColor = Theme.Border, Margin = new Padding(0, 0, 0, Theme.Space8), Tag = "divider" };
+                sectionGrid.Controls.Add(divider, 0, sectionGrid.RowCount);
+                sectionGrid.SetColumnSpan(divider, 2);
+                sectionGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, Theme.SettingsDividerRowHeight));
+                sectionGrid.RowCount++;
+                card.Controls.Add(sectionGrid);
+                var row = grid.RowCount;
                 grid.RowCount++;
                 grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                grid.Controls.Add(new Label { Text = title, AutoSize = true, ForeColor = Muted, BackColor = Ink, Margin = new Padding(3, 9, 3, 8), Tag = "muted" }, 0, grid.RowCount - 1);
+                grid.Controls.Add(card, 0, row);
+            }
+
+            private void AddRow(TableLayoutPanel grid, string title, Control field, string key,
+                Control settingField = null, int rowHeight = 0)
+            {
+                var row = grid.RowCount;
+                grid.RowCount++;
+                grid.RowStyles.Add(new RowStyle(SizeType.Absolute,
+                    rowHeight > 0 ? rowHeight : Theme.SettingsRowHeight));
+                var label = new Label
+                {
+                    Text = title,
+                    AutoSize = false,
+                    Dock = DockStyle.Fill,
+                    ForeColor = Theme.TextMuted,
+                    BackColor = Color.Transparent,
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    Margin = new Padding(0, Theme.Space4, Theme.Space16, Theme.Space4),
+                    Tag = "muted"
+                };
+                grid.Controls.Add(label, 0, row);
                 field.Dock = DockStyle.Fill;
-                field.Margin = new Padding(3, 4, 3, 4);
-                grid.Controls.Add(field, 1, grid.RowCount - 1);
-                fields[key] = field;
+                field.Margin = new Padding(0, Theme.Space4, 0, Theme.Space4);
+                var accessibleField = settingField ?? field;
+                if (!String.IsNullOrEmpty(title)) accessibleField.AccessibleName = title;
+                grid.Controls.Add(field, 1, row);
+                if (!String.IsNullOrEmpty(key)) fields[key] = settingField ?? field;
             }
 
             private void AddText(TableLayoutPanel grid, string title, string key)
             {
                 var box = MakeTextBox();
                 box.Text = GetString(initial, key);
-                AddRow(grid, title, box, key);
-                if (key == "template")
+                if (key == "outdir")
                 {
-                    var presets = new ComboBox
+                    var row = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = Padding.Empty };
+                    row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+                    row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.Space12));
+                    row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.BrowseButtonWidth));
+                    row.Controls.Add(box, 0, 0);
+                    row.Controls.Add(new Panel { Dock = DockStyle.Fill }, 1, 0);
+                    var browse = MakeButton("Browse", false);
+                    browse.Dock = DockStyle.Fill;
+                    browse.AccessibleName = "Browse for default download folder";
+                    browse.Click += delegate { owner.BrowseForFolder(box); };
+                    row.Controls.Add(browse, 2, 0);
+                    AddRow(grid, title, row, key, box);
+                }
+                else if (key == "template")
+                {
+                    var editor = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Margin = Padding.Empty };
+                    editor.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+                    editor.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.TemplatePresetWidth));
+                    editor.RowStyles.Add(new RowStyle(SizeType.Absolute, Theme.ControlHeight));
+                    editor.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                    var presets = new ModernComboBox
                     {
-                        DropDownStyle = ComboBoxStyle.DropDownList,
-                        BackColor = Soft,
-                        ForeColor = Cream,
-                        FlatStyle = FlatStyle.Flat,
-                        Tag = "field",
-                        Width = 190
+                        Dock = DockStyle.Fill,
+                        Margin = new Padding(Theme.Space8, 0, 0, 0),
+                        AccessibleName = "Filename template preset"
                     };
-                    presets.Items.AddRange(new object[] { "Preset: Title [id]", "Preset: Channel - Title" });
+                    presets.Items.AddRange(new object[] { "Title [id]", "Channel - Title", "Custom" });
                     presets.SelectedIndexChanged += delegate
                     {
-                        box.Text = presets.SelectedIndex == 0
-                            ? "{title} [{id}]"
-                            : "{uploader} - {title}";
+                        if (presets.SelectedIndex == 0) box.Text = "%(title)s [%(id)s].%(ext)s";
+                        else if (presets.SelectedIndex == 1) box.Text = "%(uploader)s - %(title)s.%(ext)s";
                     };
-                    grid.RowCount++;
-                    grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                    grid.Controls.Add(presets, 1, grid.RowCount - 1);
-
+                    presets.SelectedIndex = GetString(initial, key) == "%(title)s [%(id)s].%(ext)s" ? 0
+                        : GetString(initial, key) == "%(uploader)s - %(title)s.%(ext)s" ? 1 : 2;
                     var preview = new Label
                     {
-                        Text = "Preview: " + ResolveTemplatePreview(box.Text),
-                        AutoSize = true,
-                        ForeColor = Muted,
-                        BackColor = Ink,
-                        Margin = new Padding(3, 4, 3, 10),
+                        Text = "Example: " + ResolveTemplatePreview(box.Text),
+                        AutoSize = false,
+                        Dock = DockStyle.Fill,
+                        ForeColor = Theme.TextMuted,
+                        BackColor = Color.Transparent,
+                        Margin = new Padding(0, Theme.Space4, 0, 0),
+                        TextAlign = ContentAlignment.MiddleLeft,
                         Tag = "muted"
                     };
-                    box.TextChanged += delegate { preview.Text = "Preview: " + ResolveTemplatePreview(box.Text); };
-                    grid.RowCount++;
-                    grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                    grid.Controls.Add(preview, 1, grid.RowCount - 1);
+                    box.TextChanged += delegate { preview.Text = "Example: " + ResolveTemplatePreview(box.Text); };
+                    editor.Controls.Add(box, 0, 0);
+                    editor.Controls.Add(presets, 1, 0);
+                    editor.Controls.Add(preview, 0, 1);
+                    editor.SetColumnSpan(preview, 2);
+                    AddRow(grid, title, editor, key, box, Theme.TemplateSettingsRowHeight);
+                    editor.Height = Theme.TemplateRowHeight;
+                    grid.RowStyles[grid.RowStyles.Count - 1].Height = Theme.TemplateSettingsRowHeight;
                 }
+                else AddRow(grid, title, box, key);
             }
 
             private static string ResolveTemplatePreview(string template)
             {
-                if (String.IsNullOrWhiteSpace(template)) return "Sample Video";
-                return template.Replace("{title}", "Sample Video")
-                    .Replace("{id}", "dQw4w9WgXcQ")
-                    .Replace("{uploader}", "Example Channel")
-                    .Replace("{ext}", "mp4");
+                if (String.IsNullOrWhiteSpace(template)) return "A Sample Video [dQw4w9WgXcQ].mp4";
+                return template.Replace("%(title)s", "A Sample Video")
+                    .Replace("%(id)s", "dQw4w9WgXcQ")
+                    .Replace("%(uploader)s", "Example Channel")
+                    .Replace("%(channel)s", "Example Channel")
+                    .Replace("%(ext)s", "mp4")
+                    .Replace("%(height)s", "1080")
+                    .Replace("%(resolution)s", "1920x1080");
             }
 
             private void AddCombo(TableLayoutPanel grid, string title, string key, string[] options)
             {
-                var combo = new ComboBox
-                {
-                    DropDownStyle = ComboBoxStyle.DropDownList,
-                    BackColor = Soft,
-                    ForeColor = Cream,
-                    FlatStyle = FlatStyle.Flat,
-                    DrawMode = DrawMode.OwnerDrawFixed,
-                    ItemHeight = 28,
-                    Tag = "field"
-                };
-                combo.DrawItem += delegate(object sender, DrawItemEventArgs e)
-                {
-                    if (e.Index < 0) return;
-                    var selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-                    var background = selected ? AppTheme.SurfaceHover : AppTheme.Surface;
-                    e.Graphics.FillRectangle(new SolidBrush(background), e.Bounds);
-                    TextRenderer.DrawText(e.Graphics, Convert.ToString(combo.Items[e.Index]), combo.Font,
-                        e.Bounds, selected ? AppTheme.Text : AppTheme.Muted,
-                        TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
-                    e.DrawFocusRectangle();
-                };
+                var combo = new ModernComboBox { Dock = DockStyle.Fill };
                 combo.Items.AddRange(options);
                 combo.SelectedItem = GetString(initial, key, options[0]);
                 if (combo.SelectedIndex < 0) combo.SelectedIndex = 0;
-                ApplyRoundedCorners(combo, 8);
                 AddRow(grid, title, combo, key);
             }
 
             private void AddCheck(TableLayoutPanel grid, string title, string key)
             {
-                var check = new CheckBox { Text = title, Checked = GetBool(initial, key), AutoSize = true, ForeColor = Cream, BackColor = Ink, Tag = "checkbox" };
+                var check = new ModernCheckBox
+                {
+                    Text = title,
+                    Checked = GetBool(initial, key),
+                    Dock = DockStyle.Fill,
+                    AccessibleName = title
+                };
                 AddRow(grid, "", check, key);
             }
 
             private void AddAction(FlowLayoutPanel panel, string title, Action action)
             {
                 var button = MakeButton(title, false);
-                button.AutoSize = true;
-                button.MinimumSize = new Size(98, 32);
-                button.Margin = new Padding(0, 0, 6, 6);
+                button.Size = new Size(Theme.ToolActionButtonWidth, Theme.ControlHeight);
+                button.Margin = new Padding(0, 0, Theme.Space8, 0);
                 button.Click += async delegate
                 {
                     button.Enabled = false;
@@ -1635,19 +1914,13 @@ namespace YTDownloader
             private async void LoadToolStatus(object sender, EventArgs e)
             {
                 status.Text = "Checking tool versions...";
-                var spinner = new System.Windows.Forms.Timer { Interval = 180 };
-                var frames = new[] { "◐", "◓", "◑", "◒" };
-                var frame = 0;
-                spinner.Tick += delegate
-                {
-                    status.Text = frames[frame++ % frames.Length] + " Checking tool versions...";
-                };
-                spinner.Start();
+                toolSpinner.Visible = true;
                 try
                 {
                     var result = await Task.Run(delegate { return owner.Call("status", null); });
                     var tools = AsDictionary(GetValue(result, "tools"));
-                    spinner.Stop();
+                    toolSpinner.Visible = false;
+                    status.ForeColor = Theme.TextMuted;
                     status.Text = "yt-dlp: " + GetString(tools, "yt-dlp", "missing") +
                         "\r\nFFmpeg: " + GetString(tools, "ffmpeg", "missing") +
                         "\r\nDeno: " + GetString(tools, "deno", "missing") +
@@ -1655,8 +1928,8 @@ namespace YTDownloader
                 }
                 catch (Exception ex)
                 {
-                    spinner.Stop();
-                    status.ForeColor = AppTheme.Danger;
+                    toolSpinner.Visible = false;
+                    status.ForeColor = Theme.Danger;
                     status.Text = "Could not read tool status: " + ex.Message;
                 }
             }
@@ -1691,9 +1964,9 @@ namespace YTDownloader
                 var patch = new Dictionary<string, object>();
                 foreach (var pair in fields)
                 {
-                    var combo = pair.Value as ComboBox;
-                    var box = pair.Value as TextBox;
-                    var check = pair.Value as CheckBox;
+                    var combo = pair.Value as ModernComboBox;
+                    var box = pair.Value as ModernTextBox;
+                    var check = pair.Value as ModernCheckBox;
                     patch[pair.Key] = combo != null ? combo.SelectedItem : box != null ? box.Text : (object)(check != null && check.Checked);
                 }
                 try
@@ -1710,122 +1983,169 @@ namespace YTDownloader
     internal sealed class ThemedListView : ListView
     {
         private readonly ToolTip tooltip = new ToolTip();
+        private readonly ImageList rowHeightImages = new ImageList();
+        private int hotRow = -1;
 
         public ThemedListView()
         {
             OwnerDraw = true;
             DoubleBuffered = true;
-            BackColor = AppTheme.Field;
-            ForeColor = AppTheme.Text;
-            Font = new Font("Segoe UI Variable", 10.5f);
+            BackColor = Theme.SurfaceInput;
+            ForeColor = Theme.Text;
+            Font = Theme.CreateFont(Theme.BodyFont, FontStyle.Regular);
+            rowHeightImages.ImageSize = new Size(Theme.RowImageWidth, Theme.QualityRowHeight);
+            rowHeightImages.ColorDepth = ColorDepth.Depth32Bit;
+            rowHeightImages.Images.Add(new Bitmap(Theme.RowImageWidth, Theme.QualityRowHeight));
+            SmallImageList = rowHeightImages;
             DrawColumnHeader += DrawHeader;
             DrawItem += DrawRow;
             DrawSubItem += DrawSubItemHandler;
             MouseMove += ShowTruncatedTextTooltip;
+            MouseLeave += delegate
+            {
+                if (hotRow >= 0 && hotRow < Items.Count) Invalidate(GetItemRect(hotRow));
+                hotRow = -1;
+                tooltip.SetToolTip(this, "");
+            };
+            Theme.EnableDarkScrollbars(this);
         }
 
         private void DrawHeader(object sender, DrawListViewColumnHeaderEventArgs e)
         {
-            e.Graphics.FillRectangle(new SolidBrush(AppTheme.SurfaceElevated), e.Bounds);
-            using (var pen = new Pen(AppTheme.Border))
+            using (var brush = new SolidBrush(Theme.Surface))
+                e.Graphics.FillRectangle(brush, e.Bounds);
+            using (var pen = new Pen(Theme.Border))
                 e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
-            TextRenderer.DrawText(e.Graphics, e.Header.Text, Font, e.Bounds, AppTheme.Muted,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(e.Graphics, e.Header.Text,
+                Theme.CreateFont(Theme.CaptionFont, FontStyle.Bold),
+                Rectangle.Inflate(e.Bounds, -Theme.Space12, 0), Theme.TextMuted,
+                TextFormatFlags.VerticalCenter |
+                (e.Header.Text == "Size" ? TextFormatFlags.Right : TextFormatFlags.Left) |
+                TextFormatFlags.EndEllipsis);
         }
 
         private void DrawRow(object sender, DrawListViewItemEventArgs e)
         {
-            var hovered = ClientRectangle.Contains(PointToClient(Cursor.Position)) && e.Bounds.Contains(PointToClient(Cursor.Position));
-            var background = e.Item.Selected ? AppTheme.SurfaceHover : (hovered ? AppTheme.SurfaceElevated : AppTheme.Field);
-            e.Graphics.FillRectangle(new SolidBrush(background), e.Bounds);
+            using (var brush = new SolidBrush(Theme.SurfaceInput))
+                e.Graphics.FillRectangle(brush, e.Bounds);
+            var pointer = PointToClient(Cursor.Position);
+            var hovered = e.Bounds.Contains(pointer);
             if (e.Item.Selected)
             {
-                using (var brush = new SolidBrush(AppTheme.Primary))
-                    e.Graphics.FillRectangle(brush, e.Bounds.Left, e.Bounds.Top + 2, 3, e.Bounds.Height - 4);
+                using (var brush = new SolidBrush(Theme.SelectedRowTint))
+                    e.Graphics.FillRectangle(brush, e.Bounds);
             }
+            else if (hovered)
+            {
+                using (var brush = new SolidBrush(Theme.SurfaceHover))
+                    e.Graphics.FillRectangle(brush, e.Bounds);
+            }
+            if (e.Item.Selected)
+            {
+                using (var brush = new SolidBrush(Theme.Accent))
+                    e.Graphics.FillRectangle(brush, e.Bounds.Left, e.Bounds.Top + Theme.Space4,
+                        Theme.SelectedBarWidth, e.Bounds.Height - Theme.Space8);
+            }
+            using (var pen = new Pen(Theme.Border))
+                e.Graphics.DrawLine(pen, e.Bounds.Left + Theme.Space8, e.Bounds.Bottom - 1,
+                    e.Bounds.Right, e.Bounds.Bottom - 1);
         }
 
         private void DrawSubItemHandler(object sender, DrawListViewSubItemEventArgs e)
         {
-            var textColor = e.Item.Selected ? AppTheme.Text : AppTheme.Text;
-            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, Font, e.Bounds,
-                textColor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            var bounds = Rectangle.Inflate(e.Bounds, -Theme.Space12, 0);
+            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis;
+            if (e.ColumnIndex == 3)
+            {
+                TextRenderer.DrawText(e.Graphics, e.SubItem.Text, Font, bounds,
+                    Theme.Text, flags | TextFormatFlags.Right);
+                return;
+            }
+            if (e.ColumnIndex != 1)
+            {
+                TextRenderer.DrawText(e.Graphics, e.SubItem.Text, Font, bounds,
+                    Theme.Text, flags | TextFormatFlags.Left);
+                return;
+            }
+            var row = e.Item.Tag as Dictionary<string, object>;
+            var detail = ReadString(row, "detail");
+            var codec = CodecLabel(detail);
+            var hint = ReadString(row, "hint");
+            var x = bounds.Left;
+            if (!String.IsNullOrEmpty(codec))
+            {
+                var chipWidth = TextRenderer.MeasureText(codec,
+                    Theme.CreateFont(Theme.CaptionFont, FontStyle.Bold)).Width + Theme.Space12;
+                DrawChip(e.Graphics, codec, new Rectangle(x, bounds.Top + Theme.Space8,
+                    chipWidth, Theme.ChipHeight), Theme.SurfaceHover, Theme.Text);
+                x += chipWidth + Theme.Space8;
+            }
+            var right = bounds.Right;
+            if (!String.IsNullOrEmpty(hint))
+            {
+                var hintWidth = TextRenderer.MeasureText(hint,
+                    Theme.CreateFont(Theme.CaptionFont, FontStyle.Regular)).Width + Theme.Space12;
+                var hintLeft = Math.Max(x, bounds.Right - hintWidth);
+                DrawChip(e.Graphics, hint, new Rectangle(hintLeft, bounds.Top + Theme.Space8,
+                    bounds.Right - hintLeft, Theme.ChipHeight), Theme.WarningChip, Theme.Warning);
+                right = hintLeft - Theme.Space8;
+            }
+            var description = e.SubItem.Text;
+            if (!String.IsNullOrEmpty(codec)) description = description.Replace(codec, "").Trim(' ', ',', '·');
+            TextRenderer.DrawText(e.Graphics, description, Font,
+                new Rectangle(x, bounds.Top, Math.Max(1, right - x), bounds.Height),
+                Theme.Text, flags | TextFormatFlags.Left);
         }
 
         private void ShowTruncatedTextTooltip(object sender, MouseEventArgs e)
         {
             var info = HitTest(e.Location);
+            var nextHotRow = info.Item == null ? -1 : info.Item.Index;
+            if (hotRow != nextHotRow)
+            {
+                if (hotRow >= 0 && hotRow < Items.Count) Invalidate(GetItemRect(hotRow));
+                if (nextHotRow >= 0) Invalidate(GetItemRect(nextHotRow));
+                hotRow = nextHotRow;
+            }
             if (info.Item == null || info.SubItem == null)
             {
                 tooltip.SetToolTip(this, "");
                 return;
             }
             var text = info.SubItem.Text;
+            var row = info.Item.Tag as Dictionary<string, object>;
+            if (row != null && !String.IsNullOrEmpty(ReadString(row, "hint")))
+                text += " — " + ReadString(row, "hint");
             tooltip.SetToolTip(this, text);
         }
-    }
 
-    internal sealed class RoundedCard : Panel
-    {
-        private readonly int cornerRadius;
-        private Color borderColor;
-
-        public Color BorderColor
+        private static string ReadString(Dictionary<string, object> values, string key)
         {
-            get { return borderColor; }
-            set
-            {
-                if (borderColor == value) return;
-                borderColor = value;
-                Invalidate();
-            }
+            object value;
+            return values != null && values.TryGetValue(key, out value) && value != null
+                ? Convert.ToString(value)
+                : "";
         }
 
-        public RoundedCard(int radius)
+        private static string CodecLabel(string detail)
         {
-            cornerRadius = radius;
-            borderColor = AppTheme.Border;
-            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
-                ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            var normalized = (detail ?? "").ToUpperInvariant();
+            if (normalized.Contains("H.264") || normalized.Contains("AVC")) return "H.264";
+            if (normalized.Contains("VP9")) return "VP9";
+            if (normalized.Contains("AV1")) return "AV1";
+            return "";
         }
 
-        protected override void OnPaintBackground(PaintEventArgs e)
+        private static void DrawChip(Graphics graphics, string text, Rectangle bounds, Color background, Color foreground)
         {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var path = CreateRoundedPath())
-            using (var brush = new SolidBrush(BackColor))
-                e.Graphics.FillPath(brush, path);
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            base.OnPaint(e);
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var path = CreateRoundedPath(1))
-            using (var pen = new Pen(BorderColor, 1.4f))
-                e.Graphics.DrawPath(pen, path);
-        }
-
-        private GraphicsPath CreateRoundedPath(int inset = 0)
-        {
-            var bounds = ClientRectangle;
-            bounds.Inflate(-inset, -inset);
-            bounds.Width = Math.Max(1, bounds.Width - 1);
-            bounds.Height = Math.Max(1, bounds.Height - 1);
-            var diameter = Math.Min(cornerRadius * 2, Math.Min(bounds.Width, bounds.Height));
-            var path = new GraphicsPath();
-            if (diameter < 2)
-            {
-                path.AddRectangle(bounds);
-                return path;
-            }
-
-            path.AddArc(bounds.Left, bounds.Top, diameter, diameter, 180, 90);
-            path.AddArc(bounds.Right - diameter, bounds.Top, diameter, diameter, 270, 90);
-            path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
-            path.AddArc(bounds.Left, bounds.Bottom - diameter, diameter, diameter, 90, 90);
-            path.CloseFigure();
-            return path;
+            using (var path = RoundedPanel.CreatePath(bounds, Theme.ChipRadius))
+            using (var brush = new SolidBrush(background))
+                graphics.FillPath(brush, path);
+            TextRenderer.DrawText(graphics, text,
+                Theme.CreateFont(Theme.CaptionFont, FontStyle.Regular),
+                bounds, foreground, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter |
+                TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         }
     }
+
 }
