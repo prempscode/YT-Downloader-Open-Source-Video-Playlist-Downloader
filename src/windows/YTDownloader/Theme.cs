@@ -190,7 +190,7 @@ namespace YTDownloader
             return cached;
         }
 
-        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+        [DllImport("uxtheme.dll", EntryPoint = "SetWindowTheme", CharSet = CharSet.Unicode)]
         private static extern int SetWindowThemeNative(IntPtr hwnd, string appName, string idList);
 
         internal static void EnableDarkScrollbars(Control control)
